@@ -111,6 +111,101 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /authz/check:
+    post:
+      summary: Check permission for current subject
+      operationId: authzCheck
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthzCheckRequest'
+      responses:
+        '200':
+          description: Decision result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthzCheckResponseEnvelope'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /applications:
+    post:
+      summary: Create application (requires authora/rbac/manage)
+      operationId: createApplication
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Created }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
+  /actions:
+    post:
+      summary: Create action (requires authora/rbac/manage)
+      operationId: createAction
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Created }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
+  /applications/{appId}/resources:
+    post:
+      summary: Create resource (requires authora/rbac/manage)
+      operationId: createResource
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Created }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
+  /applications/{appId}/permissions:
+    post:
+      summary: Create permission (requires authora/rbac/manage)
+      operationId: createPermission
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Created }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
+  /applications/{appId}/roles:
+    post:
+      summary: Create role (requires authora/rbac/manage)
+      operationId: createRole
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Created }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
+  /roles/{roleId}/permissions:
+    post:
+      summary: Bind permission to role (requires authora/rbac/manage)
+      operationId: bindRolePermission
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Bound }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
+  /users/{userId}/roles:
+    post:
+      summary: Assign role to user (requires authora/rbac/manage)
+      operationId: assignUserRole
+      security:
+        - bearerAuth: []
+      responses:
+        '200': { description: Assigned }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
 components:
   securitySchemes:
     bearerAuth:
@@ -195,3 +290,21 @@ components:
           type: string
         message:
           type: string
+    AuthzCheckRequest:
+      type: object
+      required: [app_code, resource_code, action_code]
+      properties:
+        app_code: { type: string }
+        resource_code: { type: string }
+        action_code: { type: string }
+    AuthzCheckResponseEnvelope:
+      type: object
+      required: [code, message, data]
+      properties:
+        code: { type: string, example: OK }
+        message: { type: string, example: success }
+        data:
+          type: object
+          required: [allowed]
+          properties:
+            allowed: { type: boolean }
