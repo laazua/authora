@@ -90,7 +90,22 @@ AI 不得仅凭本文件摘要实施任务；必须根据任务读取对应专�
 
 详细流程遵循 `docs/development.md` 与 `docs/openspec.md`。
 
-## 7. 不可违反的核心约束
+## 7. 分支、提交与 CI 门禁
+
+采用 Trunk-Based + 短生命周期分支：
+
+- `main` 为唯一长期分支，保持可构建/可集成；禁止直推，只通过 PR 合入（远端分支保护强制）。
+- 分支从 `main` 拉出，生命周期尽量短（建议 < 2-3 天）；开发中定期 `git fetch && git rebase origin/main`。
+- 命名：`feat/<change-id>-<slug>`（业务功能，对应 OpenSpec Change）、`fix/<slug>`、`chore/<slug>`、`hotfix/<slug>`；一个分支聚焦一个 Change/一个问题。
+- 提交信息准确、原子；不提交密钥、构建产物或本地配置。
+- 合并方式：Squash merge，保持 `main` 线性历史；合并后删除功能分支。
+- CI 门禁（合入 `main` 前必须全绿，见 `.github/workflows/ci.yml`）：
+  - `Backend (Go)`：`gofmt` 检查、`go vet`、`go test ./...`、`go build ./...`
+  - `Frontend (Vue)`：`pnpm install --frozen-lockfile`、`pnpm run build`（含类型检查）
+  - `OpenSpec Validate`：在 `docs/specs/openspec/` 下执行 `openspec validate --all --strict`
+- 发布使用语义化 tag（`vX.Y.Z`）；热修复从对应 tag 拉出 `hotfix/*`，修复后 PR 回 `main` 并补打 patch tag。
+
+## 8. 不可违反的核心约束
 
 1. OpenSpec 是已确认业务需求和系统行为的事实来源。
 2. 身份认证（Authentication）与访问授权（Authorization）必须分离。
@@ -109,7 +124,7 @@ AI 不得仅凭本文件摘要实施任务；必须根据任务读取对应专�
 
 详细要求见 `docs/security/security.md`、`docs/standards/` 和 `docs/testing/testing.md`。
 
-## 8. 按任务加载文档
+## 9. 按任务加载文档
 
 | 任务类型 | 必须读取 |
 |---|---|
@@ -126,7 +141,7 @@ AI 不得仅凭本文件摘要实施任务；必须根据任务读取对应专�
 
 如果文档尚不存在、内容为空或无法读取，必须明确指出，不得假设其中已有规则。
 
-## 9. 完成标准
+## 10. 完成标准
 
 任务完成前确认：
 
