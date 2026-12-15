@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from "vue";
+import { onMounted, reactive, ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import * as usersApi from "../api/users";
 import * as rbac from "../api/rbac";
@@ -18,6 +18,12 @@ const roles = ref<Role[]>([]);
 const roleName = ref<Record<string, string>>({});
 const selectedAppId = ref("");
 const selectedRoleId = ref("");
+
+const createDialog = ref(false);
+const createForm = reactive({ username: "", display_name: "", password: "" });
+const resetDialog = ref(false);
+const resetTarget = ref<User | null>(null);
+const resetPasswordValue = ref("");
 
 async function loadUsers() {
   loading.value = true;
@@ -83,6 +89,33 @@ async function revokeRole(roleId: string) {
   await loadAssignments();
 }
 
+function openCreate() {
+  createForm.username = "";
+  createForm.display_name = "";
+  createForm.password = "";
+  createDialog.value = true;
+}
+
+async function submitCreate() {
+  await usersApi.createUser({ ...createForm });
+  ElMessage.success("用户已创建");
+  createDialog.value = false;
+  await loadUsers();
+}
+
+function openReset(row: User) {
+  resetTarget.value = row;
+  resetPasswordValue.value = "";
+  resetDialog.value = true;
+}
+
+async function submitReset() {
+  if (!resetTarget.value) return;
+  await usersApi.resetPassword(resetTarget.value.id, resetPasswordValue.value);
+  ElMessage.success("密码已重置（该用户会话已撤销）");
+  resetDialog.value = false;
+}
+
 onMounted(loadUsers);
 </script>
 
@@ -90,22 +123,48 @@ onMounted(loadUsers);
   <div>
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
       <h2 style="margin:0;">用户管理</h2>
-      <el-button @click="loadUsers">刷新</el-button>
+      <div style="display:flex; gap:8px;">
+        <el-button @click="loadUsers">刷新</el-button>
+        <el-button type="primary" @click="openCreate">新建用户</el-button>
+      </div>
     </div>
 
     <el-table :data="users" v-loading="loading" border>
       <el-table-column prop="username" label="用户名" />
       <el-table-column prop="display_name" label="显示名" />
       <el-table-column prop="status" label="状态" width="100" />
-      <el-table-column label="操作" width="260">
+      <el-table-column label="操作" width="340">
         <template #default="{ row }">
           <el-button size="small" @click="openRoles(row)">角色</el-button>
+          <el-button size="small" @click="openReset(row)">重置密码</el-button>
           <el-button size="small" :type="row.status === 'active' ? 'warning' : 'success'" @click="toggleStatus(row)">
             {{ row.status === "active" ? "禁用" : "启用" }}
           </el-button>
         </template>
       </el-table-column>
     </el-table>
+
+    <el-dialog v-model="createDialog" title="新建用户" width="420px">
+      <el-form label-width="80px">
+        <el-form-item label="用户名"><el-input v-model="createForm.username" /></el-form-item>
+        <el-form-item label="显示名"><el-input v-model="createForm.display_name" /></el-form-item>
+        <el-form-item label="初始密码"><el-input v-model="createForm.password" type="password" show-password /></el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="createDialog=false">取消</el-button>
+        <el-button type="primary" @click="submitCreate">创建</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="resetDialog" :title="resetTarget ? `重置密码 - ${resetTarget.username}` : '重置密码'" width="420px">
+      <el-form label-width="80px">
+        <el-form-item label="新密码"><el-input v-model="resetPasswordValue" type="password" show-password /></el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="resetDialog=false">取消</el-button>
+        <el-button type="primary" @click="submitReset">确认重置</el-button>
+      </template>
+    </el-dialog>
 
     <el-drawer v-model="drawer" :title="current ? `用户角色 - ${current.username}` : '用户角色'" size="520px">
       <div v-if="current">

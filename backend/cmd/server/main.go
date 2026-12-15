@@ -68,7 +68,7 @@ func main() {
 	authHandler := handler.NewAuthHandler(authSvc)
 	rbacSvc := service.NewRBACService(rbacRepo)
 	rbacHandler := handler.NewRBACHandler(rbacRepo, rbacSvc, auditRepo)
-	userSvc := service.NewUserService(userRepo, sessionRepo, auditRepo)
+	userSvc := service.NewUserService(userRepo, sessionRepo, auditRepo, hasher)
 	userHandler := handler.NewUserHandler(userSvc)
 
 	if cfg.Env == "production" {

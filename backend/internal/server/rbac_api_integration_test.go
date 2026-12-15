@@ -443,7 +443,7 @@ func TestUserManagement_E2E(t *testing.T) {
 
 	authSvc := service.NewAuthService(userRepo, sessionRepo, hasher, auditRepo, security.GenerateOpaqueToken, security.HashToken, service.DefaultAuthConfig())
 	rbacSvc := service.NewRBACService(rbacRepo)
-	userSvc := service.NewUserService(userRepo, sessionRepo, auditRepo)
+	userSvc := service.NewUserService(userRepo, sessionRepo, auditRepo, hasher)
 	r := NewRouter(Dependencies{DB: db, Redis: nil, AuthHandler: handler.NewAuthHandler(authSvc), AuthN: authSvc.AuthenticateAccessToken, UserRepo: userRepo, RBACHandler: handler.NewRBACHandler(rbacRepo, rbacSvc, auditRepo), UserHandler: handler.NewUserHandler(userSvc), Authorizer: rbacSvc.Authorize})
 
 	// login admin and target
@@ -516,10 +516,80 @@ func TestUserManagement_E2E(t *testing.T) {
 		t.Fatalf("enable: %d %s", w.Code, w.Body.String())
 	}
 
+	// create user
+	w = doJSON(r, http.MethodPost, "/api/v1/users", map[string]string{"username": "alice", "display_name": "Alice", "password": "password123"}, "")
+	if w.Code != 401 {
+		t.Fatalf("expected 401 got %d", w.Code)
+	}
+	w = doJSON(r, http.MethodPost, "/api/v1/users", map[string]string{"username": "alice", "display_name": "Alice", "password": "password123"}, targetToken)
+	if w.Code != 403 {
+		t.Fatalf("expected 403 got %d %s", w.Code, w.Body.String())
+	}
+	w = doJSON(r, http.MethodPost, "/api/v1/users", map[string]string{"username": "alice", "display_name": "Alice", "password": "short"}, adminToken)
+	if w.Code != 400 {
+		t.Fatalf("expected 400 got %d %s", w.Code, w.Body.String())
+	}
+	w = doJSON(r, http.MethodPost, "/api/v1/users", map[string]string{"username": "alice", "display_name": "Alice", "password": "password123"}, adminToken)
+	if w.Code != 201 {
+		t.Fatalf("create: %d %s", w.Code, w.Body.String())
+	}
+	if strings.Contains(w.Body.String(), "password_hash") {
+		t.Fatalf("password hash leaked on create")
+	}
+	w = doJSON(r, http.MethodPost, "/api/v1/users", map[string]string{"username": "alice", "display_name": "Alice2", "password": "password123"}, adminToken)
+	if w.Code != 409 {
+		t.Fatalf("expected 409 got %d %s", w.Code, w.Body.String())
+	}
+
+	// reset password
+	w = doJSON(r, http.MethodPost, "/api/v1/auth/login", map[string]string{"username": "alice", "password": "password123"}, "")
+	_ = json.Unmarshal(w.Body.Bytes(), &loginResp)
+	aliceToken := loginResp.Data.AccessToken
+	w = doJSON(r, http.MethodPost, "/api/v1/users/"+target.ID+"/reset-password", map[string]string{"password": "newpass123"}, targetToken)
+	if w.Code != 403 {
+		t.Fatalf("expected 403 got %d %s", w.Code, w.Body.String())
+	}
+	w = doJSON(r, http.MethodPost, "/api/v1/users/00000000-0000-0000-0000-000000000000/reset-password", map[string]string{"password": "newpass123"}, adminToken)
+	if w.Code != 404 {
+		t.Fatalf("expected 404 got %d %s", w.Code, w.Body.String())
+	}
+	w = doJSON(r, http.MethodPost, "/api/v1/users/"+target.ID+"/reset-password", map[string]string{"password": "short"}, adminToken)
+	if w.Code != 400 {
+		t.Fatalf("expected 400 got %d %s", w.Code, w.Body.String())
+	}
+	w = doJSON(r, http.MethodPost, "/api/v1/users/"+target.ID+"/reset-password", map[string]string{"password": "newpass123"}, adminToken)
+	if w.Code != 200 {
+		t.Fatalf("reset: %d %s", w.Code, w.Body.String())
+	}
+	// alice old token still valid (reset other user)
+	w = doJSON(r, http.MethodGet, "/api/v1/auth/me", nil, aliceToken)
+	if w.Code != 200 {
+		t.Fatalf("alice token should still work: %d %s", w.Code, w.Body.String())
+	}
+	// self reset revokes own session
+	w = doJSON(r, http.MethodPost, "/api/v1/users/"+admin.ID+"/reset-password", map[string]string{"password": "newadmin123"}, adminToken)
+	if w.Code != 200 {
+		t.Fatalf("self reset: %d %s", w.Code, w.Body.String())
+	}
+	w = doJSON(r, http.MethodGet, "/api/v1/auth/me", nil, adminToken)
+	if w.Code != 401 {
+		t.Fatalf("expected 401 after self reset got %d %s", w.Code, w.Body.String())
+	}
+
 	// audit records
 	var count int64
 	db.Model(&domain.AuditEvent{}).Where("action IN ?", []string{"user.disable", "user.enable"}).Count(&count)
 	if count < 2 {
 		t.Fatalf("expected audit records >=2 got %d", count)
+	}
+	var resetCount int64
+	db.Model(&domain.AuditEvent{}).Where("action = ?", "user.password_reset").Count(&resetCount)
+	if resetCount < 2 {
+		t.Fatalf("expected password reset audits >=2 got %d", resetCount)
+	}
+	var createCount int64
+	db.Model(&domain.AuditEvent{}).Where("action = ?", "user.create").Count(&createCount)
+	if createCount < 1 {
+		t.Fatalf("expected create audit >=1 got %d", createCount)
 	}
 }
