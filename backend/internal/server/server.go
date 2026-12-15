@@ -21,21 +21,19 @@ type Dependencies struct {
 	UserRepo     handler.UserLookup
 	LoginLimiter gin.HandlerFunc
 	RefreshLimit gin.HandlerFunc
+	RBACHandler  *handler.RBACHandler
+	Authorizer   middleware.Authorizer
 }
 
-// NewRouter builds the HTTP router with baseline routes.
+// NewRouter builds the HTTP router.
 func NewRouter(deps Dependencies) *gin.Engine {
 	r := gin.New()
 	r.Use(gin.Logger(), gin.Recovery())
 
-	r.GET("/healthz", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{"status": "ok"})
-	})
-
+	r.GET("/healthz", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"status": "ok"}) })
 	r.GET("/readyz", func(c *gin.Context) {
 		ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
 		defer cancel()
-
 		sqlDB, err := deps.DB.DB()
 		if err != nil {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "not_ready"})
@@ -49,7 +47,6 @@ func NewRouter(deps Dependencies) *gin.Engine {
 			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "not_ready"})
 			return
 		}
-
 		c.JSON(http.StatusOK, gin.H{"status": "ready"})
 	})
 
@@ -72,6 +69,22 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		authed.Use(middleware.Authenticate(deps.AuthN))
 		authed.POST("/logout", deps.AuthHandler.Logout)
 		authed.GET("/me", deps.AuthHandler.Me(deps.UserRepo))
+	}
+
+	if deps.RBACHandler != nil && deps.Authorizer != nil {
+		authed := v1.Group("")
+		authed.Use(middleware.Authenticate(deps.AuthN))
+		authed.POST("/authz/check", deps.RBACHandler.Check)
+
+		mgmt := v1.Group("")
+		mgmt.Use(middleware.Authenticate(deps.AuthN), middleware.RequirePermission(deps.Authorizer, "authora", "rbac", "manage"))
+		mgmt.POST("/applications", deps.RBACHandler.CreateApplication)
+		mgmt.POST("/applications/:appId/resources", deps.RBACHandler.CreateResource)
+		mgmt.POST("/actions", deps.RBACHandler.CreateAction)
+		mgmt.POST("/applications/:appId/permissions", deps.RBACHandler.CreatePermission)
+		mgmt.POST("/applications/:appId/roles", deps.RBACHandler.CreateRole)
+		mgmt.POST("/roles/:roleId/permissions", deps.RBACHandler.BindRolePermission)
+		mgmt.POST("/users/:userId/roles", deps.RBACHandler.AssignUserRole)
 	}
 
 	return r

@@ -53,6 +53,7 @@ func main() {
 	userRepo := repository.NewUserRepository(db)
 	sessionRepo := repository.NewSessionRepository(db)
 	auditRepo := repository.NewAuditRepository(db)
+	rbacRepo := repository.NewRBACRepository(db)
 	hasher := security.NewArgon2Hasher(security.DefaultArgon2Params())
 
 	authSvc := service.NewAuthService(
@@ -65,6 +66,8 @@ func main() {
 		service.DefaultAuthConfig(),
 	)
 	authHandler := handler.NewAuthHandler(authSvc)
+	rbacSvc := service.NewRBACService(rbacRepo)
+	rbacHandler := handler.NewRBACHandler(rbacRepo, rbacSvc, auditRepo)
 
 	if cfg.Env == "production" {
 		gin.SetMode(gin.ReleaseMode)
@@ -78,6 +81,8 @@ func main() {
 		UserRepo:     userRepo,
 		LoginLimiter: middleware.RateLimit(10, time.Minute),
 		RefreshLimit: middleware.RateLimit(30, time.Minute),
+		RBACHandler:  rbacHandler,
+		Authorizer:   rbacSvc.Authorize,
 	})
 
 	srv := &http.Server{

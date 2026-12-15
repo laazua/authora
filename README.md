@@ -53,3 +53,13 @@ DB_HOST=localhost DB_PORT=5432 DB_USER=authora DB_PASSWORD=change_me DB_NAME=aut
 ```
 
 该命令仅用于运维引导创建首个用户，不暴露公开注册 API。
+
+也可为已有用户初始化系统 RBAC 管理权限（幂等）：
+
+```bash
+cd backend
+DB_HOST=localhost DB_PORT=5432 DB_USER=authora DB_PASSWORD=change_me DB_NAME=authora DB_SSLMODE=disable \
+  go run ./cmd/bootstrap -username admin -seed-rbac-admin
+```
+
+系统管理权限约定：`app=authora resource=rbac action=manage`。
