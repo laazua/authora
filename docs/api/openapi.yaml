@@ -75,6 +75,20 @@ paths:
         '200': { description: Decision result, content: { application/json: { schema: { $ref: '#/components/schemas/AuthzCheckResponseEnvelope' } } } }
         '400': { description: Bad request, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '401': { description: Unauthorized, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+  /authz/me/permissions:
+    get:
+      summary: List effective permissions for current subject
+      operationId: listMyPermissions
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: app_code
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Effective permissions (empty when no grants or unknown/disabled app), content: { application/json: { schema: { $ref: '#/components/schemas/MyPermissionsResponseEnvelope' } } } }
+        '400': { description: Bad request, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { description: Unauthorized, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
 
   /applications:
     get:
@@ -295,3 +309,23 @@ components:
       required: [role_id]
       properties:
         role_id: { type: string }
+    PermissionCode:
+      type: object
+      required: [resource_code, action_code]
+      properties:
+        resource_code: { type: string }
+        action_code: { type: string }
+    MyPermissionsResponseEnvelope:
+      type: object
+      required: [code, message, data]
+      properties:
+        code: { type: string, example: OK }
+        message: { type: string, example: success }
+        data:
+          type: object
+          required: [app_code, permissions]
+          properties:
+            app_code: { type: string }
+            permissions:
+              type: array
+              items: { $ref: '#/components/schemas/PermissionCode' }

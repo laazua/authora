@@ -188,3 +188,60 @@ func TestRBACRepository_Management_Integration(t *testing.T) {
 		t.Fatalf("expected not found, got %v", err)
 	}
 }
+
+func TestRBACRepository_ListEffectivePermissions_Integration(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	r := NewRBACRepository(db)
+	ur := NewUserRepository(db)
+
+	u := &domain.User{Username: "u2", DisplayName: "U2", PasswordHash: "h", Status: domain.UserStatusActive}
+	if err := ur.Create(ctx, u); err != nil {
+		t.Fatalf("create user: %v", err)
+	}
+	app := &domain.Application{Code: "appx", Name: "AppX", Status: domain.AppStatusActive, CreatedAt: now, UpdatedAt: now}
+	if err := r.CreateApplication(ctx, app); err != nil {
+		t.Fatalf("create app: %v", err)
+	}
+	res := &domain.Resource{ApplicationID: app.ID, Code: "doc", Name: "Doc", Status: domain.ResourceStatusActive, CreatedAt: now, UpdatedAt: now}
+	if err := r.CreateResource(ctx, res); err != nil {
+		t.Fatalf("create res: %v", err)
+	}
+	act := &domain.Action{Code: "read", Name: "Read", Status: domain.ActionStatusActive, CreatedAt: now, UpdatedAt: now}
+	if err := r.CreateAction(ctx, act); err != nil {
+		t.Fatalf("create action: %v", err)
+	}
+	perm := &domain.Permission{ApplicationID: app.ID, ResourceID: res.ID, ActionID: act.ID, CreatedAt: now}
+	if err := r.CreatePermission(ctx, perm); err != nil {
+		t.Fatalf("create perm: %v", err)
+	}
+	role := &domain.Role{ApplicationID: app.ID, Code: "r", Name: "R", Status: domain.RoleStatusActive, CreatedAt: now, UpdatedAt: now}
+	if err := r.CreateRole(ctx, role); err != nil {
+		t.Fatalf("create role: %v", err)
+	}
+	if err := r.BindRolePermission(ctx, &domain.RolePermission{RoleID: role.ID, PermissionID: perm.ID, ApplicationID: app.ID, CreatedAt: now}); err != nil {
+		t.Fatalf("bind: %v", err)
+	}
+	if err := r.AssignUserRole(ctx, &domain.UserRoleAssignment{UserID: u.ID, RoleID: role.ID, CreatedAt: now}); err != nil {
+		t.Fatalf("assign: %v", err)
+	}
+
+	got, err := r.ListEffectivePermissions(ctx, u.ID, "appx")
+	if err != nil || len(got) != 1 || got[0].ResourceCode != "doc" || got[0].ActionCode != "read" {
+		t.Fatalf("unexpected: %v %+v", err, got)
+	}
+	// unknown app -> empty
+	got, err = r.ListEffectivePermissions(ctx, u.ID, "nope")
+	if err != nil || len(got) != 0 {
+		t.Fatalf("expected empty: %v %+v", err, got)
+	}
+	// disabled role excluded
+	if _, err := r.SetRoleStatus(ctx, role.ID, domain.RoleStatusOff, now); err != nil {
+		t.Fatalf("disable role: %v", err)
+	}
+	got, err = r.ListEffectivePermissions(ctx, u.ID, "appx")
+	if err != nil || len(got) != 0 {
+		t.Fatalf("expected empty after disable: %v %+v", err, got)
+	}
+}

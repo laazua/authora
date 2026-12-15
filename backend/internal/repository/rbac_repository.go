@@ -346,6 +346,28 @@ func (r *RBACRepository) RevokeUserRole(ctx context.Context, userID, roleID stri
 	return r.db.WithContext(ctx).Where("user_id = ? AND role_id = ?", userID, roleID).Delete(&domain.UserRoleAssignment{}).Error
 }
 
+func (r *RBACRepository) ListEffectivePermissions(ctx context.Context, userID, appCode string) ([]domain.PermissionCode, error) {
+	var out []domain.PermissionCode
+	err := r.db.WithContext(ctx).Table("user_role_assignments ura").
+		Select("DISTINCT res.code AS resource_code, act.code AS action_code").
+		Joins("JOIN roles r ON r.id = ura.role_id AND r.status = 'active'").
+		Joins("JOIN applications a ON a.id = r.application_id AND a.status = 'active'").
+		Joins("JOIN role_permissions rp ON rp.role_id = r.id AND rp.application_id = a.id").
+		Joins("JOIN permissions p ON p.id = rp.permission_id AND p.application_id = a.id").
+		Joins("JOIN resources res ON res.id = p.resource_id AND res.application_id = a.id AND res.status = 'active'").
+		Joins("JOIN actions act ON act.id = p.action_id AND act.status = 'active'").
+		Where("ura.user_id = ? AND a.code = ?", userID, appCode).
+		Order("res.code asc, act.code asc").
+		Scan(&out).Error
+	if err != nil {
+		return nil, err
+	}
+	if out == nil {
+		out = []domain.PermissionCode{}
+	}
+	return out, nil
+}
+
 func (r *RBACRepository) HasPermission(ctx context.Context, userID, appCode, resourceCode, actionCode string) (bool, error) {
 	var count int64
 	err := r.db.WithContext(ctx).Table("user_role_assignments ura").

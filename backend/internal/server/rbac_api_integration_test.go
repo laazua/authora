@@ -333,3 +333,78 @@ func TestRBAC_ManagementE2E(t *testing.T) {
 		t.Fatalf("expected audit records >=4 got %d", count)
 	}
 }
+
+func TestRBAC_MyPermissionsE2E(t *testing.T) {
+	db := openDB(t)
+	userRepo := repository.NewUserRepository(db)
+	sessionRepo := repository.NewSessionRepository(db)
+	auditRepo := repository.NewAuditRepository(db)
+	rbacRepo := repository.NewRBACRepository(db)
+	hasher := security.NewArgon2Hasher(security.Argon2Params{Memory: 16 * 1024, Iterations: 2, Parallelism: 1, SaltLength: 16, KeyLength: 32})
+	now := time.Now().UTC()
+	hash, _ := hasher.Hash("secret123")
+	admin := domain.User{Username: "admin3", DisplayName: "Admin3", PasswordHash: hash, Status: domain.UserStatusActive, CreatedAt: now, UpdatedAt: now}
+	if err := userRepo.Create(context.Background(), &admin); err != nil {
+		t.Fatalf("create admin: %v", err)
+	}
+	// seed app and grant
+	app := &domain.Application{Code: "demo2", Name: "Demo2", Status: domain.AppStatusActive, CreatedAt: now, UpdatedAt: now}
+	_ = rbacRepo.CreateApplication(context.Background(), app)
+	res := &domain.Resource{ApplicationID: app.ID, Code: "doc", Name: "Doc", Status: domain.ResourceStatusActive, CreatedAt: now, UpdatedAt: now}
+	_ = rbacRepo.CreateResource(context.Background(), res)
+	act := &domain.Action{Code: "read", Name: "Read", Status: domain.ActionStatusActive, CreatedAt: now, UpdatedAt: now}
+	_ = rbacRepo.CreateAction(context.Background(), act)
+	perm := &domain.Permission{ApplicationID: app.ID, ResourceID: res.ID, ActionID: act.ID, CreatedAt: now}
+	_ = rbacRepo.CreatePermission(context.Background(), perm)
+	role := &domain.Role{ApplicationID: app.ID, Code: "viewer", Name: "Viewer", Status: domain.RoleStatusActive, CreatedAt: now, UpdatedAt: now}
+	_ = rbacRepo.CreateRole(context.Background(), role)
+	_ = rbacRepo.BindRolePermission(context.Background(), &domain.RolePermission{RoleID: role.ID, PermissionID: perm.ID, ApplicationID: app.ID, CreatedAt: now})
+	_ = rbacRepo.AssignUserRole(context.Background(), &domain.UserRoleAssignment{UserID: admin.ID, RoleID: role.ID, CreatedAt: now})
+
+	authSvc := service.NewAuthService(userRepo, sessionRepo, hasher, auditRepo, security.GenerateOpaqueToken, security.HashToken, service.DefaultAuthConfig())
+	rbacSvc := service.NewRBACService(rbacRepo)
+	r := NewRouter(Dependencies{DB: db, Redis: nil, AuthHandler: handler.NewAuthHandler(authSvc), AuthN: authSvc.AuthenticateAccessToken, UserRepo: userRepo, RBACHandler: handler.NewRBACHandler(rbacRepo, rbacSvc, auditRepo), Authorizer: rbacSvc.Authorize})
+
+	login := doJSON(r, http.MethodPost, "/api/v1/auth/login", map[string]string{"username": "admin3", "password": "secret123"}, "")
+	var resp struct {
+		Data struct {
+			AccessToken string `json:"access_token"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(login.Body.Bytes(), &resp)
+	token := resp.Data.AccessToken
+
+	// 401
+	w := doJSON(r, http.MethodGet, "/api/v1/authz/me/permissions?app_code=demo2", nil, "")
+	if w.Code != 401 {
+		t.Fatalf("expected 401 got %d %s", w.Code, w.Body.String())
+	}
+	// 400 missing app_code
+	w = doJSON(r, http.MethodGet, "/api/v1/authz/me/permissions", nil, token)
+	if w.Code != 400 {
+		t.Fatalf("expected 400 got %d %s", w.Code, w.Body.String())
+	}
+	// populated
+	w = doJSON(r, http.MethodGet, "/api/v1/authz/me/permissions?app_code=demo2", nil, token)
+	if w.Code != 200 {
+		t.Fatalf("expected 200 got %d %s", w.Code, w.Body.String())
+	}
+	var ok struct {
+		Data struct {
+			Permissions []domain.PermissionCode `json:"permissions"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &ok)
+	if len(ok.Data.Permissions) != 1 || ok.Data.Permissions[0].ResourceCode != "doc" {
+		t.Fatalf("unexpected: %s", w.Body.String())
+	}
+	// unknown app -> empty 200
+	w = doJSON(r, http.MethodGet, "/api/v1/authz/me/permissions?app_code=nope", nil, token)
+	if w.Code != 200 {
+		t.Fatalf("expected 200 got %d %s", w.Code, w.Body.String())
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &ok)
+	if len(ok.Data.Permissions) != 0 {
+		t.Fatalf("expected empty: %s", w.Body.String())
+	}
+}

@@ -55,6 +55,7 @@ type RBACRepo interface {
 }
 type RBACAuthorizer interface {
 	Authorize(ctx context.Context, subject domain.Subject, appCode, resourceCode, actionCode string) (bool, error)
+	ListMyPermissions(ctx context.Context, subject domain.Subject, appCode string) ([]domain.PermissionCode, error)
 }
 
 type RBACHandler struct {
@@ -486,6 +487,29 @@ func (h *RBACHandler) RevokeUserRole(c *gin.Context) {
 	}
 	h.auditRBAC(c, "user_role.revoke", "user_role_assignment", userID+":"+roleID, "success")
 	c.Status(http.StatusNoContent)
+}
+
+func (h *RBACHandler) ListMyPermissions(c *gin.Context) {
+	subject, ok := middleware.SubjectFromContext(c)
+	if !ok || subject == nil {
+		writeError(c, http.StatusUnauthorized, "unauthorized", "unauthorized")
+		return
+	}
+	appCode := c.Query("app_code")
+	if appCode == "" {
+		writeError(c, http.StatusBadRequest, "bad_request", "invalid request")
+		return
+	}
+	perms, err := h.authz.ListMyPermissions(c.Request.Context(), *subject, appCode)
+	if err != nil {
+		if errors.Is(err, domain.ErrInvalidArgument) {
+			writeError(c, http.StatusBadRequest, "bad_request", "invalid request")
+			return
+		}
+		writeError(c, http.StatusInternalServerError, "internal_error", "internal error")
+		return
+	}
+	writeOK(c, gin.H{"app_code": appCode, "permissions": perms})
 }
 
 func (h *RBACHandler) Check(c *gin.Context) {
