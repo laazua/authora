@@ -54,3 +54,20 @@ func (r *UserRepository) UpdateLastLoginAt(ctx context.Context, userID string, a
 		"updated_at":    at,
 	}).Error
 }
+
+func (r *UserRepository) List(ctx context.Context, opt domain.ListOptions) ([]domain.User, error) {
+	var users []domain.User
+	err := r.db.WithContext(ctx).Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&users).Error
+	return users, err
+}
+
+func (r *UserRepository) UpdateStatus(ctx context.Context, userID string, status domain.UserStatus, at time.Time) (*domain.User, error) {
+	tx := r.db.WithContext(ctx).Model(&domain.User{}).Where("id = ?", userID).Updates(map[string]any{"status": status, "updated_at": at})
+	if tx.Error != nil {
+		return nil, tx.Error
+	}
+	if tx.RowsAffected == 0 {
+		return nil, domain.ErrNotFound
+	}
+	return r.FindByID(ctx, userID)
+}
