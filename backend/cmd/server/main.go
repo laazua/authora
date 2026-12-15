@@ -9,12 +9,16 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gin-gonic/gin"
-
 	"github.com/authora/backend/internal/config"
+	"github.com/authora/backend/internal/handler"
 	"github.com/authora/backend/internal/infrastructure/cache"
 	"github.com/authora/backend/internal/infrastructure/database"
+	"github.com/authora/backend/internal/infrastructure/security"
+	"github.com/authora/backend/internal/middleware"
+	"github.com/authora/backend/internal/repository"
 	"github.com/authora/backend/internal/server"
+	"github.com/authora/backend/internal/service"
+	"github.com/gin-gonic/gin"
 )
 
 func main() {
@@ -46,11 +50,35 @@ func main() {
 	}
 	defer rdb.Close()
 
+	userRepo := repository.NewUserRepository(db)
+	sessionRepo := repository.NewSessionRepository(db)
+	auditRepo := repository.NewAuditRepository(db)
+	hasher := security.NewArgon2Hasher(security.DefaultArgon2Params())
+
+	authSvc := service.NewAuthService(
+		userRepo,
+		sessionRepo,
+		hasher,
+		auditRepo,
+		security.GenerateOpaqueToken,
+		security.HashToken,
+		service.DefaultAuthConfig(),
+	)
+	authHandler := handler.NewAuthHandler(authSvc)
+
 	if cfg.Env == "production" {
 		gin.SetMode(gin.ReleaseMode)
 	}
 
-	router := server.NewRouter(server.Dependencies{DB: db, Redis: rdb})
+	router := server.NewRouter(server.Dependencies{
+		DB:           db,
+		Redis:        rdb,
+		AuthHandler:  authHandler,
+		AuthN:        authSvc.AuthenticateAccessToken,
+		UserRepo:     userRepo,
+		LoginLimiter: middleware.RateLimit(10, time.Minute),
+		RefreshLimit: middleware.RateLimit(30, time.Minute),
+	})
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
