@@ -124,10 +124,12 @@ func NewRouter(deps Dependencies) *gin.Engine {
 	if deps.UserHandler != nil && deps.Authorizer != nil {
 		um := v1.Group("")
 		um.Use(middleware.Authenticate(deps.AuthN), middleware.RequirePermission(deps.Authorizer, "authora", "user", "manage"))
+		um.POST("/users", deps.UserHandler.Create)
 		um.GET("/users", deps.UserHandler.List)
 		um.GET("/users/:userId", deps.UserHandler.Get)
 		um.POST("/users/:userId/disable", deps.UserHandler.Disable)
 		um.POST("/users/:userId/enable", deps.UserHandler.Enable)
+		um.POST("/users/:userId/reset-password", deps.UserHandler.ResetPassword)
 	}
 
 	return r

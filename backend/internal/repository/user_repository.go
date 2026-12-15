@@ -19,6 +19,9 @@ func NewUserRepository(db *gorm.DB) *UserRepository {
 
 func (r *UserRepository) Create(ctx context.Context, user *domain.User) error {
 	if err := r.db.WithContext(ctx).Create(user).Error; err != nil {
+		if errors.Is(err, gorm.ErrDuplicatedKey) {
+			return domain.ErrConflict
+		}
 		return err
 	}
 	return nil
@@ -70,4 +73,15 @@ func (r *UserRepository) UpdateStatus(ctx context.Context, userID string, status
 		return nil, domain.ErrNotFound
 	}
 	return r.FindByID(ctx, userID)
+}
+
+func (r *UserRepository) UpdatePasswordHash(ctx context.Context, userID, passwordHash string, at time.Time) error {
+	tx := r.db.WithContext(ctx).Model(&domain.User{}).Where("id = ?", userID).Updates(map[string]any{"password_hash": passwordHash, "updated_at": at})
+	if tx.Error != nil {
+		return tx.Error
+	}
+	if tx.RowsAffected == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
 }

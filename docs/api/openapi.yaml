@@ -210,6 +210,21 @@ paths:
         '200': { description: OK }
         '401': { description: Unauthorized }
         '403': { description: Forbidden }
+    post:
+      summary: Create user (requires authora/user/manage)
+      operationId: createUser
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateUserRequest' }
+      responses:
+        '201': { description: Created }
+        '400': { description: Invalid request }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
+        '409': { description: Username conflict }
   /users/{userId}:
     get:
       summary: Get user (requires authora/user/manage)
@@ -231,6 +246,23 @@ paths:
       security: [{ bearerAuth: [] }]
       parameters: [{ in: path, name: userId, required: true, schema: { type: string } }]
       responses: { '200': {description: Enabled (idempotent)}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found} }
+  /users/{userId}/reset-password:
+    post:
+      summary: Reset user password and revoke sessions (requires authora/user/manage)
+      operationId: resetUserPassword
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: userId, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResetPasswordRequest' }
+      responses:
+        '200': { description: Password reset }
+        '400': { description: Invalid request }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
+        '404': { description: Not found }
   /users/{userId}/roles:
     get: { summary: List user role assignments, operationId: listUserRoles, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: userId, required: true, schema: { type: string } }], responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden} } }
     post: { summary: Assign role to user (idempotent), operationId: assignUserRole, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: userId, required: true, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RoleAssignRequest' } } } }, responses: { '200': {description: Assigned}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found}, '409': {description: Conflict} } }
@@ -342,6 +374,18 @@ components:
       required: [role_id]
       properties:
         role_id: { type: string }
+    CreateUserRequest:
+      type: object
+      required: [username, display_name, password]
+      properties:
+        username: { type: string }
+        display_name: { type: string }
+        password: { type: string, format: password, minLength: 8 }
+    ResetPasswordRequest:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string, format: password, minLength: 8 }
     PermissionCode:
       type: object
       required: [resource_code, action_code]

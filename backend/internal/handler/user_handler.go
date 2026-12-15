@@ -87,3 +87,50 @@ func (h *UserHandler) Enable(c *gin.Context) {
 	}
 	writeOK(c, toUserResponse(u))
 }
+
+type createUserRequest struct {
+	Username    string `json:"username" binding:"required"`
+	DisplayName string `json:"display_name" binding:"required"`
+	Password    string `json:"password" binding:"required"`
+}
+
+func (h *UserHandler) Create(c *gin.Context) {
+	subject, ok := middleware.SubjectFromContext(c)
+	if !ok || subject == nil {
+		writeError(c, http.StatusUnauthorized, "unauthorized", "unauthorized")
+		return
+	}
+	var req createUserRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		writeError(c, http.StatusBadRequest, "bad_request", "invalid request")
+		return
+	}
+	u, err := h.svc.Create(c.Request.Context(), *subject, req.Username, req.DisplayName, req.Password)
+	if err != nil {
+		writeRBACError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"code": "OK", "message": "success", "data": toUserResponse(u)})
+}
+
+type resetPasswordRequest struct {
+	Password string `json:"password" binding:"required"`
+}
+
+func (h *UserHandler) ResetPassword(c *gin.Context) {
+	subject, ok := middleware.SubjectFromContext(c)
+	if !ok || subject == nil {
+		writeError(c, http.StatusUnauthorized, "unauthorized", "unauthorized")
+		return
+	}
+	var req resetPasswordRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		writeError(c, http.StatusBadRequest, "bad_request", "invalid request")
+		return
+	}
+	if err := h.svc.ResetPassword(c.Request.Context(), *subject, c.Param("userId"), req.Password); err != nil {
+		writeRBACError(c, err)
+		return
+	}
+	writeOK(c, gin.H{"reset": true})
+}

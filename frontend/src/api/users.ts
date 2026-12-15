@@ -21,6 +21,15 @@ export async function enableUser(id: string): Promise<User> {
   return data.data;
 }
 
+export async function createUser(body: { username: string; display_name: string; password: string }): Promise<User> {
+  const { data } = await apiClient.post<ApiEnvelope<User>>("/users", body);
+  return data.data;
+}
+
+export async function resetPassword(id: string, password: string): Promise<void> {
+  await apiClient.post(`/users/${id}/reset-password`, { password });
+}
+
 export async function listUserRoles(userId: string, q: PageQuery = {}): Promise<UserRoleAssignment[]> {
   const { data } = await apiClient.get<ApiEnvelope<UserRoleAssignment[]>>(`/users/${userId}/roles`, { params: q });
   return data.data ?? [];
