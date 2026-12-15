@@ -1,0 +1,80 @@
+export type ApiEnvelope<T> = {
+  code: string;
+  message: string;
+  data: T;
+};
+
+export type PageQuery = {
+  limit?: number;
+  offset?: number;
+};
+
+export type User = {
+  id: string;
+  username: string;
+  display_name: string;
+  status: "active" | "disabled";
+  last_login_at?: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Application = {
+  id: string;
+  code: string;
+  name: string;
+  status: "active" | "disabled";
+  created_at: string;
+  updated_at: string;
+};
+
+export type Resource = {
+  id: string;
+  application_id: string;
+  code: string;
+  name: string;
+  status: "active" | "disabled";
+  created_at: string;
+  updated_at: string;
+};
+
+export type Action = {
+  id: string;
+  code: string;
+  name: string;
+  status: "active" | "disabled";
+  created_at: string;
+  updated_at: string;
+};
+
+export type Permission = {
+  id: string;
+  application_id: string;
+  resource_id: string;
+  action_id: string;
+  created_at: string;
+};
+
+export type Role = {
+  id: string;
+  application_id: string;
+  code: string;
+  name: string;
+  status: "active" | "disabled";
+  created_at: string;
+  updated_at: string;
+};
+
+export type RolePermission = {
+  id: string;
+  role_id: string;
+  permission_id: string;
+  created_at: string;
+};
+
+export type UserRoleAssignment = {
+  id: string;
+  user_id: string;
+  role_id: string;
+  created_at: string;
+};

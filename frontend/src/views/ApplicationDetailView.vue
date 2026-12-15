@@ -1,0 +1,204 @@
+<script setup lang="ts">
+import { computed, reactive, ref, watch } from "vue";
+import { useRoute } from "vue-router";
+import { ElMessage, ElMessageBox } from "element-plus";
+import * as rbac from "../api/rbac";
+import type { Action, Application, Permission, Resource, Role, RolePermission } from "../api/types";
+
+const route = useRoute();
+const appId = computed(() => String(route.params.appId || ""));
+const app = ref<Application | null>(null);
+const tab = ref("resources");
+
+const resources = ref<Resource[]>([]);
+const actions = ref<Action[]>([]);
+const roles = ref<Role[]>([]);
+const permissions = ref<Permission[]>([]);
+
+async function loadApp() { app.value = await rbac.getApplication(appId.value); }
+async function loadResources() { resources.value = await rbac.listResources(appId.value, { limit: 100 }); }
+async function loadActions() { actions.value = await rbac.listActions({ limit: 100 }); }
+async function loadRoles() { roles.value = await rbac.listRoles(appId.value, { limit: 100 }); }
+async function loadPermissions() { permissions.value = await rbac.listPermissions(appId.value, { limit: 100 }); }
+async function loadAll() { await Promise.all([loadApp(), loadResources(), loadActions(), loadRoles(), loadPermissions()]); }
+
+const resDialog = ref(false); const resEditing = ref<Resource | null>(null);
+const resForm = reactive({ code: "", name: "" });
+function openResCreate() { resEditing.value = null; resForm.code = ""; resForm.name = ""; resDialog.value = true; }
+function openResEdit(r: Resource) { resEditing.value = r; resForm.code = r.code; resForm.name = r.name; resDialog.value = true; }
+async function submitRes() {
+  if (resEditing.value) await rbac.updateResource(resEditing.value.id, { name: resForm.name });
+  else await rbac.createResource(appId.value, { code: resForm.code, name: resForm.name });
+  ElMessage.success("保存成功"); resDialog.value = false; await loadResources();
+}
+async function toggleRes(r: Resource) {
+  if (r.status === "active") await rbac.disableResource(r.id); else await rbac.enableResource(r.id);
+  ElMessage.success("状态已更新"); await loadResources();
+}
+
+const roleDialog = ref(false); const roleEditing = ref<Role | null>(null);
+const roleForm = reactive({ code: "", name: "" });
+function openRoleCreate() { roleEditing.value = null; roleForm.code = ""; roleForm.name = ""; roleDialog.value = true; }
+function openRoleEdit(r: Role) { roleEditing.value = r; roleForm.code = r.code; roleForm.name = r.name; roleDialog.value = true; }
+async function submitRole() {
+  if (roleEditing.value) await rbac.updateRole(roleEditing.value.id, { name: roleForm.name });
+  else await rbac.createRole(appId.value, { code: roleForm.code, name: roleForm.name });
+  ElMessage.success("保存成功"); roleDialog.value = false; await loadRoles();
+}
+async function toggleRole(r: Role) {
+  if (r.status === "active") await rbac.disableRole(r.id); else await rbac.enableRole(r.id);
+  ElMessage.success("状态已更新"); await loadRoles();
+}
+
+const permForm = reactive({ resource_id: "", action_id: "" });
+async function createPerm() {
+  if (!permForm.resource_id || !permForm.action_id) return;
+  await rbac.createPermission(appId.value, { resource_id: permForm.resource_id, action_id: permForm.action_id });
+  ElMessage.success("权限已创建"); permForm.resource_id = ""; permForm.action_id = ""; await loadPermissions();
+}
+async function removePerm(id: string) {
+  await ElMessageBox.confirm("确认删除该权限？", "确认");
+  await rbac.deletePermission(id); ElMessage.success("已删除"); await loadPermissions();
+}
+
+const bindDrawer = ref(false); const bindRole = ref<Role | null>(null);
+const rolePerms = ref<RolePermission[]>([]); const bindPermId = ref("");
+async function openBindings(role: Role) {
+  bindRole.value = role; bindDrawer.value = true; bindPermId.value = "";
+  rolePerms.value = await rbac.listRolePermissions(role.id, { limit: 100 });
+}
+async function bindPerm() {
+  if (!bindRole.value || !bindPermId.value) return;
+  await rbac.bindRolePermission(bindRole.value.id, bindPermId.value);
+  ElMessage.success("绑定成功"); bindPermId.value = "";
+  rolePerms.value = await rbac.listRolePermissions(bindRole.value.id, { limit: 100 });
+}
+async function unbindPerm(permissionId: string) {
+  if (!bindRole.value) return;
+  await rbac.revokeRolePermission(bindRole.value.id, permissionId);
+  ElMessage.success("已撤销"); rolePerms.value = await rbac.listRolePermissions(bindRole.value.id, { limit: 100 });
+}
+
+const resName = (id: string) => resources.value.find(r => r.id === id)?.code || id;
+const actName = (id: string) => actions.value.find(a => a.id === id)?.code || id;
+const permLabel = (p: Permission) => `${resName(p.resource_id)}:${actName(p.action_id)}`;
+const permLabelById = (id: string) => {
+  const p = permissions.value.find(x => x.id === id);
+  return p ? permLabel(p) : id;
+};
+
+watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
+</script>
+
+<template>
+  <div>
+    <div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">
+      <el-button @click="$router.push('/applications')">返回</el-button>
+      <h2 style="margin:0;">应用：{{ app?.name || appId }}</h2>
+      <el-tag v-if="app" size="small">{{ app.code }}</el-tag>
+    </div>
+
+    <el-tabs v-model="tab">
+      <el-tab-pane label="资源" name="resources">
+        <div style="margin-bottom:8px;"><el-button type="primary" @click="openResCreate">新建资源</el-button></div>
+        <el-table :data="resources" border size="small">
+          <el-table-column prop="code" label="code" />
+          <el-table-column prop="name" label="名称" />
+          <el-table-column prop="status" label="状态" width="100" />
+          <el-table-column label="操作" width="220">
+            <template #default="{ row }">
+              <el-button size="small" @click="openResEdit(row)">编辑</el-button>
+              <el-button size="small" :type="row.status==='active'?'warning':'success'" @click="toggleRes(row)">
+                {{ row.status==='active'?'禁用':'启用' }}
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+
+      <el-tab-pane label="角色" name="roles">
+        <div style="margin-bottom:8px;"><el-button type="primary" @click="openRoleCreate">新建角色</el-button></div>
+        <el-table :data="roles" border size="small">
+          <el-table-column prop="code" label="code" />
+          <el-table-column prop="name" label="名称" />
+          <el-table-column prop="status" label="状态" width="100" />
+          <el-table-column label="操作" width="300">
+            <template #default="{ row }">
+              <el-button size="small" @click="openBindings(row)">权限绑定</el-button>
+              <el-button size="small" @click="openRoleEdit(row)">编辑</el-button>
+              <el-button size="small" :type="row.status==='active'?'warning':'success'" @click="toggleRole(row)">
+                {{ row.status==='active'?'禁用':'启用' }}
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+
+      <el-tab-pane label="权限" name="permissions">
+        <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+          <el-select v-model="permForm.resource_id" placeholder="资源" style="width:200px;">
+            <el-option v-for="r in resources" :key="r.id" :label="`${r.name} (${r.code})`" :value="r.id" />
+          </el-select>
+          <el-select v-model="permForm.action_id" placeholder="动作" style="width:200px;">
+            <el-option v-for="a in actions" :key="a.id" :label="`${a.name} (${a.code})`" :value="a.id" />
+          </el-select>
+          <el-button type="primary" @click="createPerm">创建权限</el-button>
+        </div>
+        <el-table :data="permissions" border size="small">
+          <el-table-column label="权限">
+            <template #default="{ row }">{{ permLabel(row) }}</template>
+          </el-table-column>
+          <el-table-column prop="resource_id" label="resource_id" />
+          <el-table-column prop="action_id" label="action_id" />
+          <el-table-column label="操作" width="100">
+            <template #default="{ row }">
+              <el-button size="small" type="danger" @click="removePerm(row.id)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+    </el-tabs>
+
+    <el-dialog v-model="resDialog" :title="resEditing ? '编辑资源' : '新建资源'" width="420px">
+      <el-form label-width="80px">
+        <el-form-item label="code" v-if="!resEditing"><el-input v-model="resForm.code" /></el-form-item>
+        <el-form-item label="名称"><el-input v-model="resForm.name" /></el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="resDialog=false">取消</el-button>
+        <el-button type="primary" @click="submitRes">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="roleDialog" :title="roleEditing ? '编辑角色' : '新建角色'" width="420px">
+      <el-form label-width="80px">
+        <el-form-item label="code" v-if="!roleEditing"><el-input v-model="roleForm.code" /></el-form-item>
+        <el-form-item label="名称"><el-input v-model="roleForm.name" /></el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="roleDialog=false">取消</el-button>
+        <el-button type="primary" @click="submitRole">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-drawer v-model="bindDrawer" :title="bindRole ? `角色权限 - ${bindRole.name}` : '角色权限'" size="560px">
+      <div style="display:flex; gap:8px; margin-bottom:12px;">
+        <el-select v-model="bindPermId" placeholder="选择权限" style="flex:1;">
+          <el-option v-for="p in permissions" :key="p.id" :label="permLabel(p)" :value="p.id" />
+        </el-select>
+        <el-button type="primary" :disabled="!bindPermId" @click="bindPerm">绑定</el-button>
+      </div>
+      <el-table :data="rolePerms" border size="small">
+        <el-table-column label="权限">
+          <template #default="{ row }">{{ permLabelById(row.permission_id) }}</template>
+        </el-table-column>
+        <el-table-column prop="permission_id" label="permission_id" />
+        <el-table-column label="操作" width="100">
+          <template #default="{ row }">
+            <el-button size="small" type="danger" @click="unbindPerm(row.permission_id)">撤销</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-drawer>
+  </div>
+</template>

@@ -1,0 +1,100 @@
+# admin-management-console Specification
+
+## Purpose
+
+Provide an authenticated admin console for managing users and RBAC entities through existing Authora management APIs.
+
+## Requirements
+
+### Requirement: Admin can manage users
+The system SHALL provide a user management view for authorized administrators to list users and change user status.
+
+#### Scenario: List users
+- **WHEN** an authorized administrator opens the user management view
+- **THEN** the system displays users with identity and status information
+
+#### Scenario: Disable a user
+- **WHEN** an authorized administrator disables an active user from the user management view
+- **THEN** the system marks the user disabled and shows the updated status
+
+#### Scenario: Enable a user
+- **WHEN** an authorized administrator enables a disabled user from the user management view
+- **THEN** the system marks the user active and shows the updated status
+
+### Requirement: Admin can manage user role assignments
+The system SHALL allow an authorized administrator to view, assign, and revoke roles for a selected user.
+
+#### Scenario: View assigned roles
+- **WHEN** an authorized administrator opens a user's role assignment view
+- **THEN** the system displays the roles currently assigned to that user
+
+#### Scenario: Assign a role
+- **WHEN** an authorized administrator assigns an available role to a user
+- **THEN** the system records the assignment and shows it in the user's role list
+
+#### Scenario: Revoke a role
+- **WHEN** an authorized administrator revokes an assigned role from a user
+- **THEN** the system removes the assignment and no longer shows it in the user's role list
+
+### Requirement: Admin can manage applications
+The system SHALL provide an application management view for authorized administrators to create, view, update, enable, and disable applications.
+
+#### Scenario: Create application
+- **WHEN** an authorized administrator submits a valid new application
+- **THEN** the system creates the application and shows it in the application list
+
+#### Scenario: Update application
+- **WHEN** an authorized administrator changes an application's name
+- **THEN** the system saves the new name and shows the updated application
+
+#### Scenario: Disable and enable application
+- **WHEN** an authorized administrator disables or enables an application
+- **THEN** the system updates the application status and shows the new status
+
+### Requirement: Admin can manage resources per application
+The system SHALL allow an authorized administrator to create, view, update, enable, and disable resources within an application.
+
+#### Scenario: Create resource
+- **WHEN** an authorized administrator submits a valid resource for an application
+- **THEN** the system creates the resource and shows it in that application's resource list
+
+#### Scenario: Update or change resource status
+- **WHEN** an authorized administrator updates a resource name or changes its enabled status
+- **THEN** the system saves the change and shows the updated resource
+
+### Requirement: Admin can manage global actions
+The system SHALL provide an action management view for authorized administrators to create, view, update, enable, and disable actions.
+
+#### Scenario: Create action
+- **WHEN** an authorized administrator submits a valid new action
+- **THEN** the system creates the action and shows it in the action list
+
+#### Scenario: Update or change action status
+- **WHEN** an authorized administrator updates an action name or changes its enabled status
+- **THEN** the system saves the change and shows the updated action
+
+### Requirement: Admin can manage permissions per application
+The system SHALL allow an authorized administrator to create, list, and delete permissions for an application.
+
+#### Scenario: Create permission
+- **WHEN** an authorized administrator selects a resource and action for an application
+- **THEN** the system creates the permission and shows it in the application's permission list
+
+#### Scenario: Delete permission
+- **WHEN** an authorized administrator deletes an existing permission
+- **THEN** the system removes the permission and no longer shows it in the permission list
+
+### Requirement: Admin can manage roles and role-permission bindings
+The system SHALL allow an authorized administrator to manage roles within an application and bind or revoke permissions for a role.
+
+#### Scenario: Create or update role
+- **WHEN** an authorized administrator creates a role or updates a role name within an application
+- **THEN** the system saves the role and shows it in the application's role list
+
+#### Scenario: Change role status
+- **WHEN** an authorized administrator disables or enables a role
+- **THEN** the system updates the role status and shows the new status
+
+#### Scenario: Bind and revoke role permission
+- **WHEN** an authorized administrator binds or revokes a permission for a role
+- **THEN** the system updates the role's permission bindings and shows the current bindings

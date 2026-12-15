@@ -1,0 +1,138 @@
+<script setup lang="ts">
+import { onMounted, ref, watch } from "vue";
+import { ElMessage, ElMessageBox } from "element-plus";
+import * as usersApi from "../api/users";
+import * as rbac from "../api/rbac";
+import type { Application, Role, User, UserRoleAssignment } from "../api/types";
+
+const users = ref<User[]>([]);
+const loading = ref(false);
+
+const drawer = ref(false);
+const current = ref<User | null>(null);
+const assignments = ref<UserRoleAssignment[]>([]);
+const rolesLoading = ref(false);
+
+const apps = ref<Application[]>([]);
+const roles = ref<Role[]>([]);
+const roleName = ref<Record<string, string>>({});
+const selectedAppId = ref("");
+const selectedRoleId = ref("");
+
+async function loadUsers() {
+  loading.value = true;
+  try {
+    users.value = await usersApi.listUsers({ limit: 100 });
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function toggleStatus(row: User) {
+  const action = row.status === "active" ? "禁用" : "启用";
+  await ElMessageBox.confirm(`确认${action}用户 ${row.username}？`, "确认");
+  if (row.status === "active") await usersApi.disableUser(row.id);
+  else await usersApi.enableUser(row.id);
+  ElMessage.success(`${action}成功`);
+  await loadUsers();
+  if (current.value?.id === row.id) current.value = await usersApi.getUser(row.id);
+}
+
+async function openRoles(row: User) {
+  current.value = row;
+  drawer.value = true;
+  await Promise.all([loadAssignments(), loadApps()]);
+}
+
+async function loadAssignments() {
+  if (!current.value) return;
+  rolesLoading.value = true;
+  try {
+    assignments.value = await usersApi.listUserRoles(current.value.id, { limit: 100 });
+  } finally {
+    rolesLoading.value = false;
+  }
+}
+
+async function loadApps() {
+  if (apps.value.length) return;
+  apps.value = await rbac.listApplications({ limit: 100 });
+  const entries = await Promise.all(apps.value.map((a) => rbac.listRoles(a.id, { limit: 100 })));
+  const map: Record<string, string> = {};
+  entries.flat().forEach((r) => { map[r.id] = `${r.name} (${r.code})`; });
+  roleName.value = map;
+}
+
+watch(selectedAppId, async (appId) => {
+  selectedRoleId.value = "";
+  roles.value = appId ? await rbac.listRoles(appId, { limit: 100 }) : [];
+});
+
+async function assignRole() {
+  if (!current.value || !selectedRoleId.value) return;
+  await usersApi.assignUserRole(current.value.id, selectedRoleId.value);
+  ElMessage.success("分配成功");
+  selectedRoleId.value = "";
+  await loadAssignments();
+}
+
+async function revokeRole(roleId: string) {
+  if (!current.value) return;
+  await usersApi.revokeUserRole(current.value.id, roleId);
+  ElMessage.success("已撤销");
+  await loadAssignments();
+}
+
+onMounted(loadUsers);
+</script>
+
+<template>
+  <div>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h2 style="margin:0;">用户管理</h2>
+      <el-button @click="loadUsers">刷新</el-button>
+    </div>
+
+    <el-table :data="users" v-loading="loading" border>
+      <el-table-column prop="username" label="用户名" />
+      <el-table-column prop="display_name" label="显示名" />
+      <el-table-column prop="status" label="状态" width="100" />
+      <el-table-column label="操作" width="260">
+        <template #default="{ row }">
+          <el-button size="small" @click="openRoles(row)">角色</el-button>
+          <el-button size="small" :type="row.status === 'active' ? 'warning' : 'success'" @click="toggleStatus(row)">
+            {{ row.status === "active" ? "禁用" : "启用" }}
+          </el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <el-drawer v-model="drawer" :title="current ? `用户角色 - ${current.username}` : '用户角色'" size="520px">
+      <div v-if="current">
+        <p>状态：{{ current.status }}</p>
+        <h4>分配角色</h4>
+        <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+          <el-select v-model="selectedAppId" placeholder="选择应用" style="width:180px;">
+            <el-option v-for="a in apps" :key="a.id" :label="`${a.name} (${a.code})`" :value="a.id" />
+          </el-select>
+          <el-select v-model="selectedRoleId" placeholder="选择角色" style="width:180px;" :disabled="!selectedAppId">
+            <el-option v-for="r in roles" :key="r.id" :label="`${r.name} (${r.code})`" :value="r.id" />
+          </el-select>
+          <el-button type="primary" :disabled="!selectedRoleId" @click="assignRole">分配</el-button>
+        </div>
+
+        <h4>已分配角色</h4>
+        <el-table :data="assignments" v-loading="rolesLoading" size="small" border>
+          <el-table-column label="角色" min-width="260">
+            <template #default="{ row }">{{ roleName[row.role_id] || row.role_id }}</template>
+          </el-table-column>
+          <el-table-column label="操作" width="100">
+            <template #default="{ row }">
+              <el-button size="small" type="danger" @click="revokeRole(row.role_id)">撤销</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+    </el-drawer>
+  </div>
+</template>
