@@ -75,6 +75,7 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		authed := v1.Group("")
 		authed.Use(middleware.Authenticate(deps.AuthN))
 		authed.POST("/authz/check", deps.RBACHandler.Check)
+		authed.GET("/authz/me/permissions", deps.RBACHandler.ListMyPermissions)
 
 		mgmt := v1.Group("")
 		mgmt.Use(middleware.Authenticate(deps.AuthN), middleware.RequirePermission(deps.Authorizer, "authora", "rbac", "manage"))

@@ -100,6 +100,11 @@ type ListOptions struct {
 	Offset int
 }
 
+type PermissionCode struct {
+	ResourceCode string `json:"resource_code"`
+	ActionCode   string `json:"action_code"`
+}
+
 type RBACRepository interface {
 	CreateApplication(ctx context.Context, app *Application) error
 	FindApplicationByCode(ctx context.Context, code string) (*Application, error)
@@ -146,4 +151,5 @@ type RBACRepository interface {
 	RevokeUserRole(ctx context.Context, userID, roleID string) error
 
 	HasPermission(ctx context.Context, userID, appCode, resourceCode, actionCode string) (bool, error)
+	ListEffectivePermissions(ctx context.Context, userID, appCode string) ([]PermissionCode, error)
 }

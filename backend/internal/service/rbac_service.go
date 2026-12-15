@@ -8,6 +8,7 @@ import (
 
 type RBACRepository interface {
 	HasPermission(ctx context.Context, userID, appCode, resourceCode, actionCode string) (bool, error)
+	ListEffectivePermissions(ctx context.Context, userID, appCode string) ([]domain.PermissionCode, error)
 }
 
 type RBACService struct {
@@ -21,4 +22,11 @@ func (s *RBACService) Authorize(ctx context.Context, subject domain.Subject, app
 		return false, nil
 	}
 	return s.repo.HasPermission(ctx, subject.UserID, appCode, resourceCode, actionCode)
+}
+
+func (s *RBACService) ListMyPermissions(ctx context.Context, subject domain.Subject, appCode string) ([]domain.PermissionCode, error) {
+	if subject.UserID == "" || appCode == "" {
+		return nil, domain.ErrInvalidArgument
+	}
+	return s.repo.ListEffectivePermissions(ctx, subject.UserID, appCode)
 }
