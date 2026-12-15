@@ -1,0 +1,55 @@
+# admin-frontend-auth Specification
+
+## Purpose
+
+Provide a minimal authenticated admin frontend shell so users can sign in, keep a valid session, and see their identity and effective permissions.
+
+## Requirements
+
+### Requirement: User can sign in and sign out from the admin UI
+The system SHALL provide a login flow that establishes an authenticated session and a logout action that clears the session.
+
+#### Scenario: Successful login
+- **WHEN** a user submits valid credentials on the login page
+- **THEN** the system establishes an authenticated session and navigates to the protected home view
+
+#### Scenario: Failed login
+- **WHEN** a user submits invalid credentials
+- **THEN** the system shows an authentication error and does not establish a session
+
+#### Scenario: Logout
+- **WHEN** an authenticated user confirms logout
+- **THEN** the system clears the local session, calls the logout API, and navigates to the login page
+
+### Requirement: Protected routes require an authenticated session
+The system SHALL prevent unauthenticated access to protected admin routes.
+
+#### Scenario: Unauthenticated visit to protected route
+- **WHEN** an unauthenticated user navigates to a protected route
+- **THEN** the system redirects the user to the login page
+
+#### Scenario: Authenticated visit to login
+- **WHEN** an authenticated user navigates to the login page
+- **THEN** the system redirects the user to the protected home view
+
+### Requirement: Session bootstrap and refresh are automatic
+The system SHALL restore a session from a persisted refresh token and retry once after an unauthorized API response.
+
+#### Scenario: Page reload with valid refresh token
+- **WHEN** the application loads with a valid persisted refresh token
+- **THEN** the system refreshes the session and allows protected routes without requiring credentials again
+
+#### Scenario: Unauthorized response with valid refresh token
+- **WHEN** a protected API request fails as unauthorized and a valid refresh token is available
+- **THEN** the system refreshes the session once, retries the original request, and continues when refresh succeeds
+
+#### Scenario: Refresh unavailable or invalid
+- **WHEN** session refresh fails or no refresh token is available
+- **THEN** the system clears the session and redirects the user to the login page
+
+### Requirement: Authenticated home shows identity and effective permissions
+The system SHALL display the current user's identity and effective Authora permissions after authentication.
+
+#### Scenario: Load current user context
+- **WHEN** an authenticated user opens the protected home view
+- **THEN** the system displays the current user identity and the effective permissions returned for the Authora application
