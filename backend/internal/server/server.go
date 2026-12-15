@@ -79,12 +79,45 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		mgmt := v1.Group("")
 		mgmt.Use(middleware.Authenticate(deps.AuthN), middleware.RequirePermission(deps.Authorizer, "authora", "rbac", "manage"))
 		mgmt.POST("/applications", deps.RBACHandler.CreateApplication)
+		mgmt.GET("/applications", deps.RBACHandler.ListApplications)
+		mgmt.GET("/applications/:appId", deps.RBACHandler.GetApplication)
+		mgmt.PATCH("/applications/:appId", deps.RBACHandler.UpdateApplication)
+		mgmt.POST("/applications/:appId/disable", deps.RBACHandler.DisableApplication)
+		mgmt.POST("/applications/:appId/enable", deps.RBACHandler.EnableApplication)
+
 		mgmt.POST("/applications/:appId/resources", deps.RBACHandler.CreateResource)
+		mgmt.GET("/applications/:appId/resources", deps.RBACHandler.ListResources)
+		mgmt.GET("/resources/:id", deps.RBACHandler.GetResource)
+		mgmt.PATCH("/resources/:id", deps.RBACHandler.UpdateResource)
+		mgmt.POST("/resources/:id/disable", deps.RBACHandler.DisableResource)
+		mgmt.POST("/resources/:id/enable", deps.RBACHandler.EnableResource)
+
 		mgmt.POST("/actions", deps.RBACHandler.CreateAction)
+		mgmt.GET("/actions", deps.RBACHandler.ListActions)
+		mgmt.GET("/actions/:id", deps.RBACHandler.GetAction)
+		mgmt.PATCH("/actions/:id", deps.RBACHandler.UpdateAction)
+		mgmt.POST("/actions/:id/disable", deps.RBACHandler.DisableAction)
+		mgmt.POST("/actions/:id/enable", deps.RBACHandler.EnableAction)
+
 		mgmt.POST("/applications/:appId/permissions", deps.RBACHandler.CreatePermission)
+		mgmt.GET("/applications/:appId/permissions", deps.RBACHandler.ListPermissions)
+		mgmt.GET("/permissions/:id", deps.RBACHandler.GetPermission)
+		mgmt.DELETE("/permissions/:id", deps.RBACHandler.DeletePermission)
+
 		mgmt.POST("/applications/:appId/roles", deps.RBACHandler.CreateRole)
+		mgmt.GET("/applications/:appId/roles", deps.RBACHandler.ListRoles)
+		mgmt.GET("/roles/:roleId", deps.RBACHandler.GetRole)
+		mgmt.PATCH("/roles/:roleId", deps.RBACHandler.UpdateRole)
+		mgmt.POST("/roles/:roleId/disable", deps.RBACHandler.DisableRole)
+		mgmt.POST("/roles/:roleId/enable", deps.RBACHandler.EnableRole)
+
 		mgmt.POST("/roles/:roleId/permissions", deps.RBACHandler.BindRolePermission)
+		mgmt.GET("/roles/:roleId/permissions", deps.RBACHandler.ListRolePermissions)
+		mgmt.DELETE("/roles/:roleId/permissions/:permissionId", deps.RBACHandler.RevokeRolePermission)
+
 		mgmt.POST("/users/:userId/roles", deps.RBACHandler.AssignUserRole)
+		mgmt.GET("/users/:userId/roles", deps.RBACHandler.ListUserRoles)
+		mgmt.DELETE("/users/:userId/roles/:roleId", deps.RBACHandler.RevokeUserRole)
 	}
 
 	return r

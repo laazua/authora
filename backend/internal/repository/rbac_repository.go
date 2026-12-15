@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/authora/backend/internal/domain"
 	"gorm.io/gorm"
@@ -196,6 +197,153 @@ func (r *RBACRepository) FindUserRoleAssignment(ctx context.Context, userID, rol
 		return nil, err
 	}
 	return &v, nil
+}
+
+func (r *RBACRepository) ListApplications(ctx context.Context, opt domain.ListOptions) ([]domain.Application, error) {
+	var v []domain.Application
+	err := r.db.WithContext(ctx).Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
+	return v, err
+}
+func (r *RBACRepository) UpdateApplicationName(ctx context.Context, id, name string, at time.Time) (*domain.Application, error) {
+	tx := r.db.WithContext(ctx).Model(&domain.Application{}).Where("id = ?", id).Updates(map[string]any{"name": name, "updated_at": at})
+	if tx.Error != nil {
+		return nil, tx.Error
+	}
+	if tx.RowsAffected == 0 {
+		return nil, domain.ErrNotFound
+	}
+	return r.FindApplicationByID(ctx, id)
+}
+func (r *RBACRepository) SetApplicationStatus(ctx context.Context, id string, status domain.AppStatus, at time.Time) (*domain.Application, error) {
+	tx := r.db.WithContext(ctx).Model(&domain.Application{}).Where("id = ?", id).Updates(map[string]any{"status": status, "updated_at": at})
+	if tx.Error != nil {
+		return nil, tx.Error
+	}
+	if tx.RowsAffected == 0 {
+		return nil, domain.ErrNotFound
+	}
+	return r.FindApplicationByID(ctx, id)
+}
+
+func (r *RBACRepository) ListResources(ctx context.Context, appID string, opt domain.ListOptions) ([]domain.Resource, error) {
+	var v []domain.Resource
+	err := r.db.WithContext(ctx).Where("application_id = ?", appID).Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
+	return v, err
+}
+func (r *RBACRepository) UpdateResourceName(ctx context.Context, id, name string, at time.Time) (*domain.Resource, error) {
+	tx := r.db.WithContext(ctx).Model(&domain.Resource{}).Where("id = ?", id).Updates(map[string]any{"name": name, "updated_at": at})
+	if tx.Error != nil {
+		return nil, tx.Error
+	}
+	if tx.RowsAffected == 0 {
+		return nil, domain.ErrNotFound
+	}
+	return r.FindResourceByID(ctx, id)
+}
+func (r *RBACRepository) SetResourceStatus(ctx context.Context, id string, status domain.ResourceStatus, at time.Time) (*domain.Resource, error) {
+	tx := r.db.WithContext(ctx).Model(&domain.Resource{}).Where("id = ?", id).Updates(map[string]any{"status": status, "updated_at": at})
+	if tx.Error != nil {
+		return nil, tx.Error
+	}
+	if tx.RowsAffected == 0 {
+		return nil, domain.ErrNotFound
+	}
+	return r.FindResourceByID(ctx, id)
+}
+
+func (r *RBACRepository) ListActions(ctx context.Context, opt domain.ListOptions) ([]domain.Action, error) {
+	var v []domain.Action
+	err := r.db.WithContext(ctx).Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
+	return v, err
+}
+func (r *RBACRepository) UpdateActionName(ctx context.Context, id, name string, at time.Time) (*domain.Action, error) {
+	tx := r.db.WithContext(ctx).Model(&domain.Action{}).Where("id = ?", id).Updates(map[string]any{"name": name, "updated_at": at})
+	if tx.Error != nil {
+		return nil, tx.Error
+	}
+	if tx.RowsAffected == 0 {
+		return nil, domain.ErrNotFound
+	}
+	return r.FindActionByID(ctx, id)
+}
+func (r *RBACRepository) SetActionStatus(ctx context.Context, id string, status domain.ActionStatus, at time.Time) (*domain.Action, error) {
+	tx := r.db.WithContext(ctx).Model(&domain.Action{}).Where("id = ?", id).Updates(map[string]any{"status": status, "updated_at": at})
+	if tx.Error != nil {
+		return nil, tx.Error
+	}
+	if tx.RowsAffected == 0 {
+		return nil, domain.ErrNotFound
+	}
+	return r.FindActionByID(ctx, id)
+}
+
+func (r *RBACRepository) ListPermissions(ctx context.Context, appID string, opt domain.ListOptions) ([]domain.Permission, error) {
+	var v []domain.Permission
+	err := r.db.WithContext(ctx).Where("application_id = ?", appID).Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
+	return v, err
+}
+func (r *RBACRepository) DeletePermission(ctx context.Context, id string) error {
+	var count int64
+	if err := r.db.WithContext(ctx).Table("role_permissions").Where("permission_id = ?", id).Count(&count).Error; err != nil {
+		return err
+	}
+	if count > 0 {
+		return domain.ErrConflict
+	}
+	tx := r.db.WithContext(ctx).Where("id = ?", id).Delete(&domain.Permission{})
+	if tx.Error != nil {
+		return tx.Error
+	}
+	if tx.RowsAffected == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}
+
+func (r *RBACRepository) ListRoles(ctx context.Context, appID string, opt domain.ListOptions) ([]domain.Role, error) {
+	var v []domain.Role
+	err := r.db.WithContext(ctx).Where("application_id = ?", appID).Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
+	return v, err
+}
+func (r *RBACRepository) UpdateRoleName(ctx context.Context, id, name string, at time.Time) (*domain.Role, error) {
+	tx := r.db.WithContext(ctx).Model(&domain.Role{}).Where("id = ?", id).Updates(map[string]any{"name": name, "updated_at": at})
+	if tx.Error != nil {
+		return nil, tx.Error
+	}
+	if tx.RowsAffected == 0 {
+		return nil, domain.ErrNotFound
+	}
+	return r.FindRoleByID(ctx, id)
+}
+func (r *RBACRepository) SetRoleStatus(ctx context.Context, id string, status domain.RoleStatus, at time.Time) (*domain.Role, error) {
+	tx := r.db.WithContext(ctx).Model(&domain.Role{}).Where("id = ?", id).Updates(map[string]any{"status": status, "updated_at": at})
+	if tx.Error != nil {
+		return nil, tx.Error
+	}
+	if tx.RowsAffected == 0 {
+		return nil, domain.ErrNotFound
+	}
+	return r.FindRoleByID(ctx, id)
+}
+
+func (r *RBACRepository) ListRolePermissions(ctx context.Context, roleID string, opt domain.ListOptions) ([]domain.RolePermission, error) {
+	var v []domain.RolePermission
+	err := r.db.WithContext(ctx).Where("role_id = ?", roleID).Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
+	return v, err
+}
+func (r *RBACRepository) RevokeRolePermission(ctx context.Context, roleID, permissionID string) error {
+	// idempotent: missing is success
+	return r.db.WithContext(ctx).Where("role_id = ? AND permission_id = ?", roleID, permissionID).Delete(&domain.RolePermission{}).Error
+}
+
+func (r *RBACRepository) ListUserRoleAssignments(ctx context.Context, userID string, opt domain.ListOptions) ([]domain.UserRoleAssignment, error) {
+	var v []domain.UserRoleAssignment
+	err := r.db.WithContext(ctx).Where("user_id = ?", userID).Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
+	return v, err
+}
+func (r *RBACRepository) RevokeUserRole(ctx context.Context, userID, roleID string) error {
+	// idempotent: missing is success
+	return r.db.WithContext(ctx).Where("user_id = ? AND role_id = ?", userID, roleID).Delete(&domain.UserRoleAssignment{}).Error
 }
 
 func (r *RBACRepository) HasPermission(ctx context.Context, userID, appCode, resourceCode, actionCode string) (bool, error) {

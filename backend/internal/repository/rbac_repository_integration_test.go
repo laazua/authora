@@ -95,3 +95,96 @@ func TestRBACRepository_Integration(t *testing.T) {
 		t.Fatalf("expected deny cross-app, got ok=%v err=%v", ok, err)
 	}
 }
+
+func TestRBACRepository_Management_Integration(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	r := NewRBACRepository(db)
+
+	app := &domain.Application{Code: "appm", Name: "AppM", Status: domain.AppStatusActive, CreatedAt: now, UpdatedAt: now}
+	if err := r.CreateApplication(ctx, app); err != nil {
+		t.Fatalf("create app: %v", err)
+	}
+	res := &domain.Resource{ApplicationID: app.ID, Code: "doc", Name: "Doc", Status: domain.ResourceStatusActive, CreatedAt: now, UpdatedAt: now}
+	if err := r.CreateResource(ctx, res); err != nil {
+		t.Fatalf("create res: %v", err)
+	}
+	act := &domain.Action{Code: "write", Name: "Write", Status: domain.ActionStatusActive, CreatedAt: now, UpdatedAt: now}
+	if err := r.CreateAction(ctx, act); err != nil {
+		t.Fatalf("create action: %v", err)
+	}
+	role := &domain.Role{ApplicationID: app.ID, Code: "editor", Name: "Editor", Status: domain.RoleStatusActive, CreatedAt: now, UpdatedAt: now}
+	if err := r.CreateRole(ctx, role); err != nil {
+		t.Fatalf("create role: %v", err)
+	}
+	perm := &domain.Permission{ApplicationID: app.ID, ResourceID: res.ID, ActionID: act.ID, CreatedAt: now}
+	if err := r.CreatePermission(ctx, perm); err != nil {
+		t.Fatalf("create perm: %v", err)
+	}
+	if err := r.BindRolePermission(ctx, &domain.RolePermission{RoleID: role.ID, PermissionID: perm.ID, ApplicationID: app.ID, CreatedAt: now}); err != nil {
+		t.Fatalf("bind: %v", err)
+	}
+
+	// list
+	apps, err := r.ListApplications(ctx, domain.ListOptions{Limit: 10, Offset: 0})
+	if err != nil || len(apps) < 1 {
+		t.Fatalf("list apps: %v %d", err, len(apps))
+	}
+	ress, err := r.ListResources(ctx, app.ID, domain.ListOptions{Limit: 10, Offset: 0})
+	if err != nil || len(ress) != 1 {
+		t.Fatalf("list resources: %v %d", err, len(ress))
+	}
+	acts, err := r.ListActions(ctx, domain.ListOptions{Limit: 10, Offset: 0})
+	if err != nil || len(acts) < 1 {
+		t.Fatalf("list actions: %v %d", err, len(acts))
+	}
+	roles, err := r.ListRoles(ctx, app.ID, domain.ListOptions{Limit: 10, Offset: 0})
+	if err != nil || len(roles) != 1 {
+		t.Fatalf("list roles: %v %d", err, len(roles))
+	}
+	perms, err := r.ListPermissions(ctx, app.ID, domain.ListOptions{Limit: 10, Offset: 0})
+	if err != nil || len(perms) != 1 {
+		t.Fatalf("list perms: %v %d", err, len(perms))
+	}
+
+	// update name + disable/enable
+	updated, err := r.UpdateRoleName(ctx, role.ID, "Editor2", time.Now().UTC())
+	if err != nil || updated.Name != "Editor2" {
+		t.Fatalf("update role: %v", err)
+	}
+	disabled, err := r.SetRoleStatus(ctx, role.ID, domain.RoleStatusOff, time.Now().UTC())
+	if err != nil || disabled.Status != domain.RoleStatusOff {
+		t.Fatalf("disable role: %v", err)
+	}
+	enabled, err := r.SetRoleStatus(ctx, role.ID, domain.RoleStatusActive, time.Now().UTC())
+	if err != nil || enabled.Status != domain.RoleStatusActive {
+		t.Fatalf("enable role: %v", err)
+	}
+
+	// bound permission delete conflict
+	if err := r.DeletePermission(ctx, perm.ID); err != domain.ErrConflict {
+		t.Fatalf("expected conflict, got %v", err)
+	}
+
+	// revoke binding (idempotent)
+	if err := r.RevokeRolePermission(ctx, role.ID, perm.ID); err != nil {
+		t.Fatalf("revoke bind: %v", err)
+	}
+	if err := r.RevokeRolePermission(ctx, role.ID, perm.ID); err != nil {
+		t.Fatalf("revoke bind idempotent: %v", err)
+	}
+
+	// delete unbound permission
+	if err := r.DeletePermission(ctx, perm.ID); err != nil {
+		t.Fatalf("delete perm: %v", err)
+	}
+	if _, err := r.FindPermissionByID(ctx, perm.ID); err != domain.ErrNotFound {
+		t.Fatalf("expected not found, got %v", err)
+	}
+
+	// missing target
+	if _, err := r.UpdateRoleName(ctx, "00000000-0000-0000-0000-000000000000", "x", now); err != domain.ErrNotFound {
+		t.Fatalf("expected not found, got %v", err)
+	}
+}
