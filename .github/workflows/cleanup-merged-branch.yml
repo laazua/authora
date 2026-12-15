@@ -1,0 +1,25 @@
+name: Cleanup Merged Branch
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: write
+
+jobs:
+  delete-remote-branch:
+    name: Delete remote branch
+    if: github.event.pull_request.merged == true && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete merged remote branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          branch="${{ github.event.pull_request.head.ref }}"
+          if [ "$branch" = "main" ]; then
+            echo "skip main"
+            exit 0
+          fi
+          gh api -X DELETE "repos/${{ github.repository }}/git/refs/heads/${branch}" || echo "branch already deleted or cannot delete"
