@@ -128,3 +128,208 @@ func TestRBAC_E2E(t *testing.T) {
 		t.Fatalf("expected deny")
 	}
 }
+
+func TestRBAC_ManagementE2E(t *testing.T) {
+	db := openDB(t)
+	userRepo := repository.NewUserRepository(db)
+	sessionRepo := repository.NewSessionRepository(db)
+	auditRepo := repository.NewAuditRepository(db)
+	rbacRepo := repository.NewRBACRepository(db)
+	hasher := security.NewArgon2Hasher(security.Argon2Params{Memory: 16 * 1024, Iterations: 2, Parallelism: 1, SaltLength: 16, KeyLength: 32})
+	now := time.Now().UTC()
+	hash, _ := hasher.Hash("secret123")
+	admin := domain.User{Username: "admin2", DisplayName: "Admin2", PasswordHash: hash, Status: domain.UserStatusActive, CreatedAt: now, UpdatedAt: now}
+	if err := userRepo.Create(context.Background(), &admin); err != nil {
+		t.Fatalf("create admin: %v", err)
+	}
+	// seed admin permission
+	app := &domain.Application{Code: "authora", Name: "Authora", Status: domain.AppStatusActive, CreatedAt: now, UpdatedAt: now}
+	_ = rbacRepo.CreateApplication(context.Background(), app)
+	res := &domain.Resource{ApplicationID: app.ID, Code: "rbac", Name: "RBAC", Status: domain.ResourceStatusActive, CreatedAt: now, UpdatedAt: now}
+	_ = rbacRepo.CreateResource(context.Background(), res)
+	act := &domain.Action{Code: "manage", Name: "Manage", Status: domain.ActionStatusActive, CreatedAt: now, UpdatedAt: now}
+	_ = rbacRepo.CreateAction(context.Background(), act)
+	perm := &domain.Permission{ApplicationID: app.ID, ResourceID: res.ID, ActionID: act.ID, CreatedAt: now}
+	_ = rbacRepo.CreatePermission(context.Background(), perm)
+	role := &domain.Role{ApplicationID: app.ID, Code: "admin", Name: "Admin", Status: domain.RoleStatusActive, CreatedAt: now, UpdatedAt: now}
+	_ = rbacRepo.CreateRole(context.Background(), role)
+	_ = rbacRepo.BindRolePermission(context.Background(), &domain.RolePermission{RoleID: role.ID, PermissionID: perm.ID, ApplicationID: app.ID, CreatedAt: now})
+	_ = rbacRepo.AssignUserRole(context.Background(), &domain.UserRoleAssignment{UserID: admin.ID, RoleID: role.ID, CreatedAt: now})
+
+	authSvc := service.NewAuthService(userRepo, sessionRepo, hasher, auditRepo, security.GenerateOpaqueToken, security.HashToken, service.DefaultAuthConfig())
+	rbacSvc := service.NewRBACService(rbacRepo)
+	r := NewRouter(Dependencies{DB: db, Redis: nil, AuthHandler: handler.NewAuthHandler(authSvc), AuthN: authSvc.AuthenticateAccessToken, UserRepo: userRepo, RBACHandler: handler.NewRBACHandler(rbacRepo, rbacSvc, auditRepo), Authorizer: rbacSvc.Authorize})
+
+	login := func(user, pass string) string {
+		w := doJSON(r, http.MethodPost, "/api/v1/auth/login", map[string]string{"username": user, "password": pass}, "")
+		var resp struct {
+			Data struct {
+				AccessToken string `json:"access_token"`
+			} `json:"data"`
+		}
+		_ = json.Unmarshal(w.Body.Bytes(), &resp)
+		if w.Code != 200 || resp.Data.AccessToken == "" {
+			t.Fatalf("login failed: %d %s", w.Code, w.Body.String())
+		}
+		return resp.Data.AccessToken
+	}
+	token := login("admin2", "secret123")
+
+	// create app/resource/action/role/permission
+	w := doJSON(r, http.MethodPost, "/api/v1/applications", map[string]string{"code": "demo", "name": "Demo"}, token)
+	if w.Code != 200 {
+		t.Fatalf("create app: %d %s", w.Code, w.Body.String())
+	}
+	var appResp struct {
+		Data struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &appResp)
+	appID := appResp.Data.ID
+
+	w = doJSON(r, http.MethodPost, "/api/v1/applications/"+appID+"/resources", map[string]string{"code": "doc", "name": "Doc"}, token)
+	if w.Code != 200 {
+		t.Fatalf("create res: %d %s", w.Code, w.Body.String())
+	}
+	var resResp struct {
+		Data struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &resResp)
+	resID := resResp.Data.ID
+
+	w = doJSON(r, http.MethodPost, "/api/v1/actions", map[string]string{"code": "read", "name": "Read"}, token)
+	if w.Code != 200 {
+		t.Fatalf("create action: %d %s", w.Code, w.Body.String())
+	}
+	var actResp struct {
+		Data struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &actResp)
+	actID := actResp.Data.ID
+
+	w = doJSON(r, http.MethodPost, "/api/v1/applications/"+appID+"/permissions", map[string]string{"resource_id": resID, "action_id": actID}, token)
+	if w.Code != 200 {
+		t.Fatalf("create perm: %d %s", w.Code, w.Body.String())
+	}
+	var permResp struct {
+		Data struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &permResp)
+	permID := permResp.Data.ID
+
+	w = doJSON(r, http.MethodPost, "/api/v1/applications/"+appID+"/roles", map[string]string{"code": "viewer", "name": "Viewer"}, token)
+	if w.Code != 200 {
+		t.Fatalf("create role: %d %s", w.Code, w.Body.String())
+	}
+	var roleResp struct {
+		Data struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &roleResp)
+	roleID := roleResp.Data.ID
+
+	// list/get
+	w = doJSON(r, http.MethodGet, "/api/v1/applications?limit=10&offset=0", nil, token)
+	if w.Code != 200 {
+		t.Fatalf("list apps: %d %s", w.Code, w.Body.String())
+	}
+	w = doJSON(r, http.MethodGet, "/api/v1/applications/"+appID, nil, token)
+	if w.Code != 200 {
+		t.Fatalf("get app: %d %s", w.Code, w.Body.String())
+	}
+
+	// update
+	w = doJSON(r, http.MethodPatch, "/api/v1/applications/"+appID, map[string]string{"name": "Demo2"}, token)
+	if w.Code != 200 {
+		t.Fatalf("update app: %d %s", w.Code, w.Body.String())
+	}
+
+	// disable/enable idempotent
+	w = doJSON(r, http.MethodPost, "/api/v1/applications/"+appID+"/disable", nil, token)
+	if w.Code != 200 {
+		t.Fatalf("disable app: %d %s", w.Code, w.Body.String())
+	}
+	w = doJSON(r, http.MethodPost, "/api/v1/applications/"+appID+"/disable", nil, token)
+	if w.Code != 200 {
+		t.Fatalf("disable app idempotent: %d %s", w.Code, w.Body.String())
+	}
+	w = doJSON(r, http.MethodPost, "/api/v1/applications/"+appID+"/enable", nil, token)
+	if w.Code != 200 {
+		t.Fatalf("enable app: %d %s", w.Code, w.Body.String())
+	}
+
+	// bind + idempotent bind
+	w = doJSON(r, http.MethodPost, "/api/v1/roles/"+roleID+"/permissions", map[string]string{"permission_id": permID}, token)
+	if w.Code != 200 {
+		t.Fatalf("bind: %d %s", w.Code, w.Body.String())
+	}
+	w = doJSON(r, http.MethodPost, "/api/v1/roles/"+roleID+"/permissions", map[string]string{"permission_id": permID}, token)
+	if w.Code != 200 {
+		t.Fatalf("bind idempotent: %d %s", w.Code, w.Body.String())
+	}
+
+	// list bindings
+	w = doJSON(r, http.MethodGet, "/api/v1/roles/"+roleID+"/permissions", nil, token)
+	if w.Code != 200 {
+		t.Fatalf("list bindings: %d %s", w.Code, w.Body.String())
+	}
+
+	// bound permission delete conflict
+	w = doJSON(r, http.MethodDelete, "/api/v1/permissions/"+permID, nil, token)
+	if w.Code != http.StatusConflict {
+		t.Fatalf("expected 409 got %d %s", w.Code, w.Body.String())
+	}
+
+	// revoke binding (idempotent 204)
+	w = doJSON(r, http.MethodDelete, "/api/v1/roles/"+roleID+"/permissions/"+permID, nil, token)
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("revoke bind: %d %s", w.Code, w.Body.String())
+	}
+	w = doJSON(r, http.MethodDelete, "/api/v1/roles/"+roleID+"/permissions/"+permID, nil, token)
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("revoke bind idempotent: %d %s", w.Code, w.Body.String())
+	}
+
+	// delete unbound permission
+	w = doJSON(r, http.MethodDelete, "/api/v1/permissions/"+permID, nil, token)
+	if w.Code != 200 {
+		t.Fatalf("delete perm: %d %s", w.Code, w.Body.String())
+	}
+
+	// assign + revoke idempotent
+	w = doJSON(r, http.MethodPost, "/api/v1/users/"+admin.ID+"/roles", map[string]string{"role_id": roleID}, token)
+	if w.Code != 200 {
+		t.Fatalf("assign: %d %s", w.Code, w.Body.String())
+	}
+	w = doJSON(r, http.MethodDelete, "/api/v1/users/"+admin.ID+"/roles/"+roleID, nil, token)
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("revoke assign: %d %s", w.Code, w.Body.String())
+	}
+	w = doJSON(r, http.MethodDelete, "/api/v1/users/"+admin.ID+"/roles/"+roleID, nil, token)
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("revoke assign idempotent: %d %s", w.Code, w.Body.String())
+	}
+
+	// not found
+	w = doJSON(r, http.MethodGet, "/api/v1/applications/00000000-0000-0000-0000-000000000000", nil, token)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 got %d %s", w.Code, w.Body.String())
+	}
+
+	// audit records for revoke/disable/delete exist
+	var count int64
+	if err := db.Model(&domain.AuditEvent{}).Where("action IN ?", []string{"application.disable", "permission.delete", "role_permission.revoke", "user_role.revoke"}).Count(&count).Error; err != nil {
+		t.Fatalf("count audit: %v", err)
+	}
+	if count < 4 {
+		t.Fatalf("expected audit records >=4 got %d", count)
+	}
+}

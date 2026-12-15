@@ -1,11 +1,10 @@
 openapi: 3.0.3
 info:
   title: Authora API
-  version: 0.1.0
-  description: Authora platform API (authentication baseline).
+  version: 0.2.0
+  description: Authora platform authentication and RBAC management API.
 servers:
   - url: /api/v1
-security: []
 paths:
   /auth/login:
     post:
@@ -19,32 +18,17 @@ paths:
               $ref: '#/components/schemas/LoginRequest'
       responses:
         '200':
-          description: Login successful
+          description: Login success
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TokenResponseEnvelope'
-        '400':
-          description: Invalid request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '401':
-          description: Invalid credentials (generic)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '429':
-          description: Too many requests
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/LoginResponseEnvelope'
+        '401': { description: Invalid credentials, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '403': { description: Disabled account, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '429': { description: Rate limited, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
   /auth/refresh:
     post:
-      summary: Refresh access token
+      summary: Rotate refresh token and issue a new token pair
       operationId: refresh
       requestBody:
         required: true
@@ -54,242 +38,218 @@ paths:
               $ref: '#/components/schemas/RefreshRequest'
       responses:
         '200':
-          description: Refresh successful
+          description: Refresh success
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TokenResponseEnvelope'
-        '400':
-          description: Invalid request
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '401':
-          description: Invalid, expired, rotated, or revoked refresh token
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '429':
-          description: Too many requests
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/LoginResponseEnvelope'
+        '401': { description: Invalid or revoked refresh token, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '429': { description: Rate limited, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
   /auth/logout:
     post:
       summary: Logout current session
       operationId: logout
-      security:
-        - bearerAuth: []
+      security: [{ bearerAuth: [] }]
       responses:
-        '204':
-          description: Logout successful
-        '401':
-          description: Missing or invalid access token
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+        '200': { description: Logout success, content: { application/json: { schema: { $ref: '#/components/schemas/MessageResponseEnvelope' } } } }
+        '401': { description: Unauthorized, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
   /auth/me:
     get:
       summary: Get current authenticated subject
       operationId: me
-      security:
-        - bearerAuth: []
+      security: [{ bearerAuth: [] }]
       responses:
-        '200':
-          description: Current subject
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MeResponseEnvelope'
-        '401':
-          description: Missing or invalid access token
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+        '200': { description: Current subject, content: { application/json: { schema: { $ref: '#/components/schemas/MeResponseEnvelope' } } } }
+        '401': { description: Unauthorized, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
   /authz/check:
     post:
       summary: Check permission for current subject
       operationId: authzCheck
-      security:
-        - bearerAuth: []
+      security: [{ bearerAuth: [] }]
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              $ref: '#/components/schemas/AuthzCheckRequest'
+            schema: { $ref: '#/components/schemas/AuthzCheckRequest' }
       responses:
-        '200':
-          description: Decision result
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AuthzCheckResponseEnvelope'
-        '401':
-          description: Unauthorized
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+        '200': { description: Decision result, content: { application/json: { schema: { $ref: '#/components/schemas/AuthzCheckResponseEnvelope' } } } }
+        '400': { description: Bad request, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { description: Unauthorized, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+
   /applications:
+    get:
+      summary: List applications (requires authora/rbac/manage)
+      operationId: listApplications
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: query, name: limit, schema: { type: integer, default: 20 } }
+        - { in: query, name: offset, schema: { type: integer, default: 0 } }
+      responses:
+        '200': { description: OK }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
     post:
       summary: Create application (requires authora/rbac/manage)
       operationId: createApplication
-      security:
-        - bearerAuth: []
+      security: [{ bearerAuth: [] }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CodeNameRequest' } } } }
       responses:
         '200': { description: Created }
         '401': { description: Unauthorized }
         '403': { description: Forbidden }
-  /actions:
+        '409': { description: Conflict }
+  /applications/{appId}:
+    get:
+      summary: Get application
+      operationId: getApplication
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: appId, required: true, schema: { type: string } }]
+      responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found} }
+    patch:
+      summary: Update application name
+      operationId: updateApplication
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: appId, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NameRequest' } } } }
+      responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found} }
+  /applications/{appId}/disable:
     post:
-      summary: Create action (requires authora/rbac/manage)
-      operationId: createAction
-      security:
-        - bearerAuth: []
-      responses:
-        '200': { description: Created }
-        '401': { description: Unauthorized }
-        '403': { description: Forbidden }
+      summary: Disable application (idempotent)
+      operationId: disableApplication
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: appId, required: true, schema: { type: string } }]
+      responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found} }
+  /applications/{appId}/enable:
+    post:
+      summary: Enable application (idempotent)
+      operationId: enableApplication
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: appId, required: true, schema: { type: string } }]
+      responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found} }
+
   /applications/{appId}/resources:
+    get:
+      summary: List resources
+      operationId: listResources
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: appId, required: true, schema: { type: string } }, { in: query, name: limit, schema: { type: integer, default: 20 } }, { in: query, name: offset, schema: { type: integer, default: 0 } }]
+      responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden} }
     post:
-      summary: Create resource (requires authora/rbac/manage)
+      summary: Create resource
       operationId: createResource
-      security:
-        - bearerAuth: []
-      responses:
-        '200': { description: Created }
-        '401': { description: Unauthorized }
-        '403': { description: Forbidden }
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: appId, required: true, schema: { type: string } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CodeNameRequest' } } } }
+      responses: { '200': {description: Created}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '409': {description: Conflict} }
+  /resources/{id}:
+    get: { summary: Get resource, operationId: getResource, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: id, required: true, schema: { type: string } }], responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found} } }
+    patch: { summary: Update resource name, operationId: updateResource, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: id, required: true, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NameRequest' } } } }, responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found} } }
+  /resources/{id}/disable:
+    post: { summary: Disable resource (idempotent), operationId: disableResource, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: id, required: true, schema: { type: string } }], responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found} } }
+  /resources/{id}/enable:
+    post: { summary: Enable resource (idempotent), operationId: enableResource, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: id, required: true, schema: { type: string } }], responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found} } }
+
+  /actions:
+    get: { summary: List actions, operationId: listActions, security: [{ bearerAuth: [] }], parameters: [{ in: query, name: limit, schema: { type: integer, default: 20 } }, { in: query, name: offset, schema: { type: integer, default: 0 } }], responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden} } }
+    post: { summary: Create action, operationId: createAction, security: [{ bearerAuth: [] }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CodeNameRequest' } } } }, responses: { '200': {description: Created}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '409': {description: Conflict} } }
+  /actions/{id}:
+    get: { summary: Get action, operationId: getAction, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: id, required: true, schema: { type: string } }], responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found} } }
+    patch: { summary: Update action name, operationId: updateAction, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: id, required: true, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NameRequest' } } } }, responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found} } }
+  /actions/{id}/disable:
+    post: { summary: Disable action (idempotent), operationId: disableAction, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: id, required: true, schema: { type: string } }], responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found} } }
+  /actions/{id}/enable:
+    post: { summary: Enable action (idempotent), operationId: enableAction, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: id, required: true, schema: { type: string } }], responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found} } }
+
   /applications/{appId}/permissions:
-    post:
-      summary: Create permission (requires authora/rbac/manage)
-      operationId: createPermission
-      security:
-        - bearerAuth: []
-      responses:
-        '200': { description: Created }
-        '401': { description: Unauthorized }
-        '403': { description: Forbidden }
+    get: { summary: List permissions, operationId: listPermissions, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: appId, required: true, schema: { type: string } }, { in: query, name: limit, schema: { type: integer, default: 20 } }, { in: query, name: offset, schema: { type: integer, default: 0 } }], responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden} } }
+    post: { summary: Create permission, operationId: createPermission, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: appId, required: true, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PermissionCreateRequest' } } } }, responses: { '200': {description: Created}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '409': {description: Conflict} } }
+  /permissions/{id}:
+    get: { summary: Get permission, operationId: getPermission, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: id, required: true, schema: { type: string } }], responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found} } }
+    delete: { summary: Delete permission (409 if bound), operationId: deletePermission, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: id, required: true, schema: { type: string } }], responses: { '200': {description: Deleted}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found}, '409': {description: Bound conflict} } }
+
   /applications/{appId}/roles:
-    post:
-      summary: Create role (requires authora/rbac/manage)
-      operationId: createRole
-      security:
-        - bearerAuth: []
-      responses:
-        '200': { description: Created }
-        '401': { description: Unauthorized }
-        '403': { description: Forbidden }
+    get: { summary: List roles, operationId: listRoles, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: appId, required: true, schema: { type: string } }, { in: query, name: limit, schema: { type: integer, default: 20 } }, { in: query, name: offset, schema: { type: integer, default: 0 } }], responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden} } }
+    post: { summary: Create role, operationId: createRole, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: appId, required: true, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CodeNameRequest' } } } }, responses: { '200': {description: Created}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '409': {description: Conflict} } }
+  /roles/{roleId}:
+    get: { summary: Get role, operationId: getRole, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: roleId, required: true, schema: { type: string } }], responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found} } }
+    patch: { summary: Update role name, operationId: updateRole, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: roleId, required: true, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NameRequest' } } } }, responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found} } }
+  /roles/{roleId}/disable:
+    post: { summary: Disable role (idempotent), operationId: disableRole, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: roleId, required: true, schema: { type: string } }], responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found} } }
+  /roles/{roleId}/enable:
+    post: { summary: Enable role (idempotent), operationId: enableRole, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: roleId, required: true, schema: { type: string } }], responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found} } }
+
   /roles/{roleId}/permissions:
-    post:
-      summary: Bind permission to role (requires authora/rbac/manage)
-      operationId: bindRolePermission
-      security:
-        - bearerAuth: []
-      responses:
-        '200': { description: Bound }
-        '401': { description: Unauthorized }
-        '403': { description: Forbidden }
+    get: { summary: List role permissions, operationId: listRolePermissions, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: roleId, required: true, schema: { type: string } }], responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found} } }
+    post: { summary: Bind permission to role (idempotent), operationId: bindRolePermission, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: roleId, required: true, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PermissionBindRequest' } } } }, responses: { '200': {description: Bound}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found}, '409': {description: Conflict} } }
+  /roles/{roleId}/permissions/{permissionId}:
+    delete: { summary: Revoke role permission (idempotent 204), operationId: revokeRolePermission, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: roleId, required: true, schema: { type: string } }, { in: path, name: permissionId, required: true, schema: { type: string } }], responses: { '204': {description: Revoked}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found} } }
+
   /users/{userId}/roles:
-    post:
-      summary: Assign role to user (requires authora/rbac/manage)
-      operationId: assignUserRole
-      security:
-        - bearerAuth: []
-      responses:
-        '200': { description: Assigned }
-        '401': { description: Unauthorized }
-        '403': { description: Forbidden }
+    get: { summary: List user role assignments, operationId: listUserRoles, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: userId, required: true, schema: { type: string } }], responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden} } }
+    post: { summary: Assign role to user (idempotent), operationId: assignUserRole, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: userId, required: true, schema: { type: string } }], requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RoleAssignRequest' } } } }, responses: { '200': {description: Assigned}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found}, '409': {description: Conflict} } }
+  /users/{userId}/roles/{roleId}:
+    delete: { summary: Revoke user role (idempotent 204), operationId: revokeUserRole, security: [{ bearerAuth: [] }], parameters: [{ in: path, name: userId, required: true, schema: { type: string } }, { in: path, name: roleId, required: true, schema: { type: string } }], responses: { '204': {description: Revoked}, '401': {description: Unauthorized}, '403': {description: Forbidden} } }
+
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
+      bearerFormat: opaque
   schemas:
     LoginRequest:
       type: object
       required: [username, password]
       properties:
-        username:
-          type: string
-        password:
-          type: string
-          format: password
+        username: { type: string }
+        password: { type: string, format: password }
     RefreshRequest:
       type: object
       required: [refresh_token]
       properties:
-        refresh_token:
-          type: string
-    TokenData:
-      type: object
-      required: [access_token, refresh_token, access_token_expires_at, refresh_token_expires_at, token_type]
-      properties:
-        access_token:
-          type: string
-        refresh_token:
-          type: string
-        access_token_expires_at:
-          type: string
-          format: date-time
-        refresh_token_expires_at:
-          type: string
-          format: date-time
-        token_type:
-          type: string
-          example: Bearer
-    TokenResponseEnvelope:
+        refresh_token: { type: string }
+    LoginResponseEnvelope:
       type: object
       required: [code, message, data]
       properties:
-        code:
-          type: string
-          example: OK
-        message:
-          type: string
-          example: success
-        data:
-          $ref: '#/components/schemas/TokenData'
-    MeData:
+        code: { type: string, example: OK }
+        message: { type: string, example: success }
+        data: { $ref: '#/components/schemas/TokenPair' }
+    TokenPair:
       type: object
-      required: [id, username, display_name, status]
+      required: [access_token, refresh_token, token_type, expires_in]
       properties:
-        id:
-          type: string
-          format: uuid
-        username:
-          type: string
-        display_name:
-          type: string
-        status:
-          type: string
-          enum: [active, disabled]
+        access_token: { type: string }
+        refresh_token: { type: string }
+        token_type: { type: string, example: Bearer }
+        expires_in: { type: integer, example: 900 }
     MeResponseEnvelope:
       type: object
       required: [code, message, data]
       properties:
-        code:
-          type: string
-          example: OK
-        message:
-          type: string
-          example: success
-        data:
-          $ref: '#/components/schemas/MeData'
+        code: { type: string, example: OK }
+        message: { type: string, example: success }
+        data: { $ref: '#/components/schemas/Subject' }
+    Subject:
+      type: object
+      required: [user_id, username, display_name, status]
+      properties:
+        user_id: { type: string }
+        username: { type: string }
+        display_name: { type: string }
+        status: { type: string }
+    MessageResponseEnvelope:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, example: OK }
+        message: { type: string, example: success }
     ErrorResponse:
       type: object
       required: [code, message]
       properties:
-        code:
-          type: string
-        message:
-          type: string
+        code: { type: string }
+        message: { type: string }
     AuthzCheckRequest:
       type: object
       required: [app_code, resource_code, action_code]
@@ -308,3 +268,30 @@ components:
           required: [allowed]
           properties:
             allowed: { type: boolean }
+    CodeNameRequest:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+    NameRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+    PermissionCreateRequest:
+      type: object
+      required: [resource_id, action_id]
+      properties:
+        resource_id: { type: string }
+        action_id: { type: string }
+    PermissionBindRequest:
+      type: object
+      required: [permission_id]
+      properties:
+        permission_id: { type: string }
+    RoleAssignRequest:
+      type: object
+      required: [role_id]
+      properties:
+        role_id: { type: string }
