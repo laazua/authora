@@ -1,42 +1,23 @@
 <script setup lang="ts">
-import { useRouter } from "vue-router";
 import { useAuthStore } from "../stores/auth";
 
 const auth = useAuthStore();
-const router = useRouter();
-
-async function onLogout() {
-  await auth.logout();
-  await router.replace("/login");
-}
 </script>
 
 <template>
-  <main style="max-width: 800px; margin: 40px auto; font-family: sans-serif;">
-    <header style="display:flex; justify-content:space-between; align-items:center; gap:16px;">
-      <div>
-        <h1 style="margin:0;">Authora</h1>
-        <p style="margin:4px 0 0; color:#555;">Identity & access platform</p>
-      </div>
-      <button type="button" @click="onLogout">退出登录</button>
-    </header>
+  <div>
+    <h2 style="margin-top:0;">概览</h2>
+    <el-descriptions title="当前用户" :column="1" border>
+      <el-descriptions-item label="用户名">{{ auth.user?.username }}</el-descriptions-item>
+      <el-descriptions-item label="显示名">{{ auth.user?.display_name }}</el-descriptions-item>
+      <el-descriptions-item label="状态">{{ auth.user?.status }}</el-descriptions-item>
+    </el-descriptions>
 
-    <section style="margin-top:24px;">
-      <h2>当前用户</h2>
-      <p v-if="auth.user">
-        {{ auth.user.display_name }} ({{ auth.user.username }}) · {{ auth.user.status }}
-      </p>
-      <p v-else>未加载用户信息。</p>
-    </section>
-
-    <section style="margin-top:24px;">
-      <h2>Authora 权限</h2>
-      <ul v-if="auth.permissions.length">
-        <li v-for="p in auth.permissions" :key="`${p.resource_code}:${p.action_code}`">
-          {{ p.resource_code }}:{{ p.action_code }}
-        </li>
-      </ul>
-      <p v-else>当前无权限。</p>
-    </section>
-  </main>
+    <h3 style="margin-top:24px;">Authora 权限</h3>
+    <el-table :data="auth.permissions" border size="small" style="max-width: 600px;">
+      <el-table-column prop="resource_code" label="resource" />
+      <el-table-column prop="action_code" label="action" />
+    </el-table>
+    <el-empty v-if="!auth.permissions.length" description="当前无权限" />
+  </div>
 </template>
