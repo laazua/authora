@@ -5,14 +5,22 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/authora/backend/internal/domain"
+	"github.com/authora/backend/internal/handler"
+	"github.com/authora/backend/internal/middleware"
 	"github.com/gin-gonic/gin"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
 
 type Dependencies struct {
-	DB    *gorm.DB
-	Redis *redis.Client
+	DB           *gorm.DB
+	Redis        *redis.Client
+	AuthHandler  *handler.AuthHandler
+	AuthN        func(ctx context.Context, accessToken string) (*domain.Subject, error)
+	UserRepo     handler.UserLookup
+	LoginLimiter gin.HandlerFunc
+	RefreshLimit gin.HandlerFunc
 }
 
 // NewRouter builds the HTTP router with baseline routes.
@@ -44,6 +52,27 @@ func NewRouter(deps Dependencies) *gin.Engine {
 
 		c.JSON(http.StatusOK, gin.H{"status": "ready"})
 	})
+
+	v1 := r.Group("/api/v1")
+	auth := v1.Group("/auth")
+	{
+		login := auth.Group("")
+		if deps.LoginLimiter != nil {
+			login.Use(deps.LoginLimiter)
+		}
+		login.POST("/login", deps.AuthHandler.Login)
+
+		refresh := auth.Group("")
+		if deps.RefreshLimit != nil {
+			refresh.Use(deps.RefreshLimit)
+		}
+		refresh.POST("/refresh", deps.AuthHandler.Refresh)
+
+		authed := auth.Group("")
+		authed.Use(middleware.Authenticate(deps.AuthN))
+		authed.POST("/logout", deps.AuthHandler.Logout)
+		authed.GET("/me", deps.AuthHandler.Me(deps.UserRepo))
+	}
 
 	return r
 }

@@ -41,3 +41,15 @@ Authora 是一个通用的身份认证与访问授权平台，提供统一的认
 ## 当前项目状态
 
 本仓库文档定义的是项目初始基线。尚未在 OpenSpec 中明确的业务细节，不应被视为已经确定的产品规则。具体功能状态以代码、测试和 OpenSpec 记录为准。
+
+## Bootstrap 首个管理员
+
+在数据库已完成 migration 且环境变量已配置后执行：
+
+```bash
+cd backend
+DB_HOST=localhost DB_PORT=5432 DB_USER=authora DB_PASSWORD=change_me DB_NAME=authora DB_SSLMODE=disable \
+  go run ./cmd/bootstrap -username admin -password '<strong-password>' -display-name Admin
+```
+
+该命令仅用于运维引导创建首个用户，不暴露公开注册 API。
