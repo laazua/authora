@@ -55,8 +55,11 @@ build: ## Build Go packages
 run-server: ## Run backend API server
 	cd backend && $(GO) run ./cmd/server
 
-bootstrap: ## Create/bootstrap admin user (set BOOTSTRAP_ARGS, e.g. -username admin -password 'pw' -display-name Admin -seed-rbac-admin)
-	@test -n "$(BOOTSTRAP_ARGS)" || (echo "BOOTSTRAP_ARGS is required"; exit 1)
+# Examples:
+#   make bootstrap BOOTSTRAP_ARGS='-username admin -password "YourStrongPass" -display-name Admin'
+#   make bootstrap BOOTSTRAP_ARGS='-username admin -seed-rbac-admin'
+bootstrap: ## Create/bootstrap admin user (set BOOTSTRAP_ARGS, see examples above)
+	@test -n "$(BOOTSTRAP_ARGS)" || (echo "BOOTSTRAP_ARGS is required, e.g. make bootstrap BOOTSTRAP_ARGS='-username admin -password \"YourStrongPass\" -display-name Admin'"; exit 1)
 	cd backend && $(GO) run ./cmd/bootstrap $(BOOTSTRAP_ARGS)
 
 web-install: ## Install frontend dependencies
