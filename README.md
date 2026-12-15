@@ -1,0 +1,43 @@
+# Authora
+
+Authora 是一个通用的身份认证与访问授权平台，提供统一的认证入口和授权上下文，使用户只能访问被授予权限的应用、模块、菜单、资源和操作。
+
+## 项目目标
+
+- 提供统一身份认证入口；
+- 支持多个应用接入；
+- 以 RBAC 作为初始授权模型；
+- 管理用户、组织、应用、模块、角色和权限之间的关系；
+- 向应用提供可信的身份与授权上下文；
+- 在服务端强制执行访问控制并记录必要审计事件。
+
+## 技术栈基线
+
+- 后端：Go、Gin、GORM
+- 数据库：PostgreSQL
+- 缓存：Redis
+- 前端：Vue 3、TypeScript、Vite、Element Plus、Pinia、Vue Router、Axios
+- API：OpenAPI 3.x
+- 测试：Go testing、Vitest、Playwright
+- 部署：Docker、Docker Compose
+
+具体版本、目录结构和运行方式以仓库实际实现及 `docs/` 文档为准。
+
+## 规范入口
+
+- `AGENTS.md`：唯一 AI 开发入口及规范索引。
+- `docs/architecture.md`：系统架构与领域边界。
+- `docs/development.md`：开发环境、流程和交付约定。
+- `docs/openspec.md`：OpenSpec 使用规范。
+- `docs/standards/`：后端、前端、API、数据库规范。
+- `docs/security/security.md`：安全规范。
+- `docs/testing/testing.md`：测试规范。
+- `docs/specs/openspec/`：OpenSpec 配置、主规范和变更记录。
+
+## 规范驱动开发
+
+业务需求和系统行为通过 OpenSpec 管理。新增或修改业务能力、权限规则、API 契约和数据模型前，应先创建 Change，完成评审后再实施。
+
+## 当前项目状态
+
+本仓库文档定义的是项目初始基线。尚未在 OpenSpec 中明确的业务细节，不应被视为已经确定的产品规则。具体功能状态以代码、测试和 OpenSpec 记录为准。

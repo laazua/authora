@@ -1,0 +1,34 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: authora-postgres
+    environment:
+      POSTGRES_USER: ${DB_USER:-authora}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-change_me}
+      POSTGRES_DB: ${DB_NAME:-authora}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - authora_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-authora} -d ${DB_NAME:-authora}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: authora-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - authora_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  authora_pg_data:
+  authora_redis_data:

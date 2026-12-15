@@ -1,0 +1,5 @@
+schema: spec-driven
+
+# Keep this file limited to fields supported by the installed OpenSpec schema.
+# Add project context or rules only after verifying the accepted configuration
+# structure for the OpenSpec CLI version used by this repository.
