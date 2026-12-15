@@ -22,6 +22,7 @@ type Dependencies struct {
 	LoginLimiter gin.HandlerFunc
 	RefreshLimit gin.HandlerFunc
 	RBACHandler  *handler.RBACHandler
+	UserHandler  *handler.UserHandler
 	Authorizer   middleware.Authorizer
 }
 
@@ -119,6 +120,14 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		mgmt.POST("/users/:userId/roles", deps.RBACHandler.AssignUserRole)
 		mgmt.GET("/users/:userId/roles", deps.RBACHandler.ListUserRoles)
 		mgmt.DELETE("/users/:userId/roles/:roleId", deps.RBACHandler.RevokeUserRole)
+	}
+	if deps.UserHandler != nil && deps.Authorizer != nil {
+		um := v1.Group("")
+		um.Use(middleware.Authenticate(deps.AuthN), middleware.RequirePermission(deps.Authorizer, "authora", "user", "manage"))
+		um.GET("/users", deps.UserHandler.List)
+		um.GET("/users/:userId", deps.UserHandler.Get)
+		um.POST("/users/:userId/disable", deps.UserHandler.Disable)
+		um.POST("/users/:userId/enable", deps.UserHandler.Enable)
 	}
 
 	return r

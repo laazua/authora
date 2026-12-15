@@ -62,4 +62,4 @@ DB_HOST=localhost DB_PORT=5432 DB_USER=authora DB_PASSWORD=change_me DB_NAME=aut
   go run ./cmd/bootstrap -username admin -seed-rbac-admin
 ```
 
-系统管理权限约定：`app=authora resource=rbac action=manage`。
+系统管理权限约定：`app=authora resource=rbac action=manage`（RBAC 管理），`app=authora resource=user action=manage`（用户管理）。

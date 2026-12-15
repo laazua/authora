@@ -133,5 +133,25 @@ func seedRBACAdmin(ctx context.Context, rbac *repository.RBACRepository, userID 
 			return err
 		}
 	}
+
+	userRes, err := rbac.FindResourceByAppAndCode(ctx, app.ID, "user")
+	if err != nil {
+		userRes = &domain.Resource{ApplicationID: app.ID, Code: "user", Name: "User", Status: domain.ResourceStatusActive, CreatedAt: now, UpdatedAt: now}
+		if err := rbac.CreateResource(ctx, userRes); err != nil {
+			return err
+		}
+	}
+	userPerm, err := rbac.FindPermissionByAppResourceAction(ctx, app.ID, userRes.ID, act.ID)
+	if err != nil {
+		userPerm = &domain.Permission{ApplicationID: app.ID, ResourceID: userRes.ID, ActionID: act.ID, CreatedAt: now}
+		if err := rbac.CreatePermission(ctx, userPerm); err != nil {
+			return err
+		}
+	}
+	if _, err := rbac.FindRolePermission(ctx, role.ID, userPerm.ID); err != nil {
+		if err := rbac.BindRolePermission(ctx, &domain.RolePermission{RoleID: role.ID, PermissionID: userPerm.ID, ApplicationID: app.ID, CreatedAt: now}); err != nil {
+			return err
+		}
+	}
 	return nil
 }

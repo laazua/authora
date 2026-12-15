@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -406,5 +407,119 @@ func TestRBAC_MyPermissionsE2E(t *testing.T) {
 	_ = json.Unmarshal(w.Body.Bytes(), &ok)
 	if len(ok.Data.Permissions) != 0 {
 		t.Fatalf("expected empty: %s", w.Body.String())
+	}
+}
+
+func TestUserManagement_E2E(t *testing.T) {
+	db := openDB(t)
+	userRepo := repository.NewUserRepository(db)
+	sessionRepo := repository.NewSessionRepository(db)
+	auditRepo := repository.NewAuditRepository(db)
+	rbacRepo := repository.NewRBACRepository(db)
+	hasher := security.NewArgon2Hasher(security.Argon2Params{Memory: 16 * 1024, Iterations: 2, Parallelism: 1, SaltLength: 16, KeyLength: 32})
+	now := time.Now().UTC()
+	hash, _ := hasher.Hash("secret123")
+	admin := domain.User{Username: "admin4", DisplayName: "Admin4", PasswordHash: hash, Status: domain.UserStatusActive, CreatedAt: now, UpdatedAt: now}
+	target := domain.User{Username: "target", DisplayName: "Target", PasswordHash: hash, Status: domain.UserStatusActive, CreatedAt: now, UpdatedAt: now}
+	if err := userRepo.Create(context.Background(), &admin); err != nil {
+		t.Fatalf("create admin: %v", err)
+	}
+	if err := userRepo.Create(context.Background(), &target); err != nil {
+		t.Fatalf("create target: %v", err)
+	}
+
+	app := &domain.Application{Code: "authora", Name: "Authora", Status: domain.AppStatusActive, CreatedAt: now, UpdatedAt: now}
+	_ = rbacRepo.CreateApplication(context.Background(), app)
+	res := &domain.Resource{ApplicationID: app.ID, Code: "user", Name: "User", Status: domain.ResourceStatusActive, CreatedAt: now, UpdatedAt: now}
+	_ = rbacRepo.CreateResource(context.Background(), res)
+	act := &domain.Action{Code: "manage", Name: "Manage", Status: domain.ActionStatusActive, CreatedAt: now, UpdatedAt: now}
+	_ = rbacRepo.CreateAction(context.Background(), act)
+	perm := &domain.Permission{ApplicationID: app.ID, ResourceID: res.ID, ActionID: act.ID, CreatedAt: now}
+	_ = rbacRepo.CreatePermission(context.Background(), perm)
+	role := &domain.Role{ApplicationID: app.ID, Code: "admin", Name: "Admin", Status: domain.RoleStatusActive, CreatedAt: now, UpdatedAt: now}
+	_ = rbacRepo.CreateRole(context.Background(), role)
+	_ = rbacRepo.BindRolePermission(context.Background(), &domain.RolePermission{RoleID: role.ID, PermissionID: perm.ID, ApplicationID: app.ID, CreatedAt: now})
+	_ = rbacRepo.AssignUserRole(context.Background(), &domain.UserRoleAssignment{UserID: admin.ID, RoleID: role.ID, CreatedAt: now})
+
+	authSvc := service.NewAuthService(userRepo, sessionRepo, hasher, auditRepo, security.GenerateOpaqueToken, security.HashToken, service.DefaultAuthConfig())
+	rbacSvc := service.NewRBACService(rbacRepo)
+	userSvc := service.NewUserService(userRepo, sessionRepo, auditRepo)
+	r := NewRouter(Dependencies{DB: db, Redis: nil, AuthHandler: handler.NewAuthHandler(authSvc), AuthN: authSvc.AuthenticateAccessToken, UserRepo: userRepo, RBACHandler: handler.NewRBACHandler(rbacRepo, rbacSvc, auditRepo), UserHandler: handler.NewUserHandler(userSvc), Authorizer: rbacSvc.Authorize})
+
+	// login admin and target
+	w := doJSON(r, http.MethodPost, "/api/v1/auth/login", map[string]string{"username": "admin4", "password": "secret123"}, "")
+	var loginResp struct {
+		Data struct {
+			AccessToken string `json:"access_token"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &loginResp)
+	adminToken := loginResp.Data.AccessToken
+	w = doJSON(r, http.MethodPost, "/api/v1/auth/login", map[string]string{"username": "target", "password": "secret123"}, "")
+	_ = json.Unmarshal(w.Body.Bytes(), &loginResp)
+	targetToken := loginResp.Data.AccessToken
+
+	// 401
+	w = doJSON(r, http.MethodGet, "/api/v1/users", nil, "")
+	if w.Code != 401 {
+		t.Fatalf("expected 401 got %d", w.Code)
+	}
+	// 403
+	w = doJSON(r, http.MethodGet, "/api/v1/users", nil, targetToken)
+	if w.Code != 403 {
+		t.Fatalf("expected 403 got %d %s", w.Code, w.Body.String())
+	}
+
+	// list/get
+	w = doJSON(r, http.MethodGet, "/api/v1/users?limit=10&offset=0", nil, adminToken)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), "admin4") {
+		t.Fatalf("list: %d %s", w.Code, w.Body.String())
+	}
+	if strings.Contains(w.Body.String(), "password_hash") {
+		t.Fatalf("password hash leaked")
+	}
+	w = doJSON(r, http.MethodGet, "/api/v1/users/"+target.ID, nil, adminToken)
+	if w.Code != 200 {
+		t.Fatalf("get: %d %s", w.Code, w.Body.String())
+	}
+	w = doJSON(r, http.MethodGet, "/api/v1/users/00000000-0000-0000-0000-000000000000", nil, adminToken)
+	if w.Code != 404 {
+		t.Fatalf("expected 404 got %d", w.Code)
+	}
+
+	// self disable 409
+	w = doJSON(r, http.MethodPost, "/api/v1/users/"+admin.ID+"/disable", nil, adminToken)
+	if w.Code != 409 {
+		t.Fatalf("expected 409 got %d %s", w.Code, w.Body.String())
+	}
+
+	// disable target
+	w = doJSON(r, http.MethodPost, "/api/v1/users/"+target.ID+"/disable", nil, adminToken)
+	if w.Code != 200 {
+		t.Fatalf("disable: %d %s", w.Code, w.Body.String())
+	}
+	// idempotent
+	w = doJSON(r, http.MethodPost, "/api/v1/users/"+target.ID+"/disable", nil, adminToken)
+	if w.Code != 200 {
+		t.Fatalf("disable idempotent: %d %s", w.Code, w.Body.String())
+	}
+
+	// target token should no longer work (session revoked)
+	w = doJSON(r, http.MethodGet, "/api/v1/auth/me", nil, targetToken)
+	if w.Code != 401 {
+		t.Fatalf("expected 401 after disable got %d %s", w.Code, w.Body.String())
+	}
+
+	// enable
+	w = doJSON(r, http.MethodPost, "/api/v1/users/"+target.ID+"/enable", nil, adminToken)
+	if w.Code != 200 {
+		t.Fatalf("enable: %d %s", w.Code, w.Body.String())
+	}
+
+	// audit records
+	var count int64
+	db.Model(&domain.AuditEvent{}).Where("action IN ?", []string{"user.disable", "user.enable"}).Count(&count)
+	if count < 2 {
+		t.Fatalf("expected audit records >=2 got %d", count)
 	}
 }

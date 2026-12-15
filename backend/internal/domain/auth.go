@@ -16,6 +16,8 @@ type UserRepository interface {
 	FindByUsername(ctx context.Context, username string) (*User, error)
 	FindByID(ctx context.Context, id string) (*User, error)
 	UpdateLastLoginAt(ctx context.Context, userID string, at time.Time) error
+	List(ctx context.Context, opt ListOptions) ([]User, error)
+	UpdateStatus(ctx context.Context, userID string, status UserStatus, at time.Time) (*User, error)
 }
 
 type SessionRepository interface {

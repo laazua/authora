@@ -1,0 +1,89 @@
+package handler
+
+import (
+	"net/http"
+	"strconv"
+
+	"github.com/authora/backend/internal/domain"
+	"github.com/authora/backend/internal/middleware"
+	"github.com/authora/backend/internal/service"
+	"github.com/gin-gonic/gin"
+)
+
+type UserHandler struct {
+	svc *service.UserService
+}
+
+func NewUserHandler(svc *service.UserService) *UserHandler { return &UserHandler{svc: svc} }
+
+type userResponse struct {
+	ID          string `json:"id"`
+	Username    string `json:"username"`
+	DisplayName string `json:"display_name"`
+	Status      string `json:"status"`
+}
+
+func toUserResponse(u *domain.User) userResponse {
+	return userResponse{ID: u.ID, Username: u.Username, DisplayName: u.DisplayName, Status: string(u.Status)}
+}
+
+func (h *UserHandler) List(c *gin.Context) {
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
+	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+	if limit <= 0 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	users, err := h.svc.List(c.Request.Context(), domain.ListOptions{Limit: limit, Offset: offset})
+	if err != nil {
+		writeError(c, http.StatusInternalServerError, "internal_error", "internal error")
+		return
+	}
+	out := make([]userResponse, 0, len(users))
+	for i := range users {
+		out = append(out, toUserResponse(&users[i]))
+	}
+	writeOK(c, out)
+}
+
+func (h *UserHandler) Get(c *gin.Context) {
+	u, err := h.svc.Get(c.Request.Context(), c.Param("userId"))
+	if err != nil {
+		writeRBACError(c, err)
+		return
+	}
+	writeOK(c, toUserResponse(u))
+}
+
+func (h *UserHandler) Disable(c *gin.Context) {
+	subject, ok := middleware.SubjectFromContext(c)
+	if !ok || subject == nil {
+		writeError(c, http.StatusUnauthorized, "unauthorized", "unauthorized")
+		return
+	}
+	u, err := h.svc.Disable(c.Request.Context(), *subject, c.Param("userId"))
+	if err != nil {
+		writeRBACError(c, err)
+		return
+	}
+	writeOK(c, toUserResponse(u))
+}
+
+func (h *UserHandler) Enable(c *gin.Context) {
+	subject, ok := middleware.SubjectFromContext(c)
+	if !ok || subject == nil {
+		writeError(c, http.StatusUnauthorized, "unauthorized", "unauthorized")
+		return
+	}
+	u, err := h.svc.Enable(c.Request.Context(), *subject, c.Param("userId"))
+	if err != nil {
+		writeRBACError(c, err)
+		return
+	}
+	writeOK(c, toUserResponse(u))
+}

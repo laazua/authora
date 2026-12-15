@@ -52,6 +52,26 @@ func (r *fakeUserRepo) UpdateLastLoginAt(_ context.Context, userID string, at ti
 	return nil
 }
 
+func (r *fakeUserRepo) List(_ context.Context, _ domain.ListOptions) ([]domain.User, error) {
+	out := make([]domain.User, 0, len(r.byID))
+	for _, u := range r.byID {
+		c := *u
+		out = append(out, c)
+	}
+	return out, nil
+}
+func (r *fakeUserRepo) UpdateStatus(_ context.Context, userID string, status domain.UserStatus, at time.Time) (*domain.User, error) {
+	u, ok := r.byID[userID]
+	if !ok {
+		return nil, domain.ErrNotFound
+	}
+	u.Status = status
+	u.UpdatedAt = at
+	r.byName[u.Username] = u
+	c := *u
+	return &c, nil
+}
+
 type fakeSessionRepo struct {
 	sessions  map[string]*domain.UserSession
 	tokens    map[string]*domain.UserSessionToken
