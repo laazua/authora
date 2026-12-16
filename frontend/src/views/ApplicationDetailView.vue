@@ -75,20 +75,29 @@ async function removePerm(id: string) {
 
 const bindDrawer = ref(false); const bindRole = ref<Role | null>(null);
 const rolePerms = ref<RolePermission[]>([]); const bindPermId = ref("");
+const bindPage = reactive({ limit: 20, offset: 0 });
+async function loadRolePerms() {
+  if (!bindRole.value) return;
+  rolePerms.value = await rbac.listRolePermissions(bindRole.value.id, { limit: bindPage.limit, offset: bindPage.offset });
+}
 async function openBindings(role: Role) {
   bindRole.value = role; bindDrawer.value = true; bindPermId.value = "";
-  rolePerms.value = await rbac.listRolePermissions(role.id, { limit: 100 });
+  bindPage.offset = 0;
+  await loadRolePerms();
 }
+function prevBind() { bindPage.offset = Math.max(0, bindPage.offset - bindPage.limit); void loadRolePerms(); }
+function nextBind() { bindPage.offset = bindPage.offset + bindPage.limit; void loadRolePerms(); }
+function onBindLimitChange() { bindPage.offset = 0; void loadRolePerms(); }
 async function bindPerm() {
   if (!bindRole.value || !bindPermId.value) return;
   await rbac.bindRolePermission(bindRole.value.id, bindPermId.value);
   ElMessage.success("绑定成功"); bindPermId.value = "";
-  rolePerms.value = await rbac.listRolePermissions(bindRole.value.id, { limit: 100 });
+  await loadRolePerms();
 }
 async function unbindPerm(permissionId: string) {
   if (!bindRole.value) return;
   await rbac.revokeRolePermission(bindRole.value.id, permissionId);
-  ElMessage.success("已撤销"); rolePerms.value = await rbac.listRolePermissions(bindRole.value.id, { limit: 100 });
+  ElMessage.success("已撤销"); await loadRolePerms();
 }
 
 const resName = (id: string) => resources.value.find(r => r.id === id)?.code || id;
@@ -287,6 +296,17 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
           </template>
         </el-table-column>
       </el-table>
+      <div style="display:flex; align-items:center; gap:8px; margin-top:12px;">
+        <span>每页</span>
+        <el-select v-model="bindPage.limit" style="width:90px" @change="onBindLimitChange">
+          <el-option :value="20" label="20" />
+          <el-option :value="50" label="50" />
+          <el-option :value="100" label="100" />
+        </el-select>
+        <el-button :disabled="bindPage.offset===0" @click="prevBind">上一页</el-button>
+        <el-button :disabled="rolePerms.length < bindPage.limit" @click="nextBind">下一页</el-button>
+        <span style="color:#666;">offset {{ bindPage.offset }} / 本页 {{ rolePerms.length }} 条</span>
+      </div>
     </el-drawer>
 
     <el-dialog v-model="credDialog" title="新建服务凭证" width="520px">

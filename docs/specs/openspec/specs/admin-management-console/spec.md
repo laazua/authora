@@ -155,3 +155,11 @@ The system SHALL provide pagination controls for main admin list views.
 #### Scenario: Paginate credentials list
 - **WHEN** an authorized administrator navigates an application's credentials list pages
 - **THEN** the system displays the requested page of credentials
+
+#### Scenario: Paginate role-permission bindings
+- **WHEN** an authorized administrator navigates a role's permission bindings list
+- **THEN** the system displays the requested page of bindings
+
+#### Scenario: Paginate user role assignments
+- **WHEN** an authorized administrator navigates a user's role assignment list
+- **THEN** the system displays the requested page of assignments

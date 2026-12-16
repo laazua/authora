@@ -13,6 +13,7 @@ const drawer = ref(false);
 const current = ref<User | null>(null);
 const assignments = ref<UserRoleAssignment[]>([]);
 const rolesLoading = ref(false);
+const assignPage = reactive({ limit: 20, offset: 0 });
 
 const apps = ref<Application[]>([]);
 const roles = ref<Role[]>([]);
@@ -51,6 +52,7 @@ async function toggleStatus(row: User) {
 async function openRoles(row: User) {
   current.value = row;
   drawer.value = true;
+  assignPage.offset = 0;
   await Promise.all([loadAssignments(), loadApps()]);
 }
 
@@ -58,11 +60,14 @@ async function loadAssignments() {
   if (!current.value) return;
   rolesLoading.value = true;
   try {
-    assignments.value = await usersApi.listUserRoles(current.value.id, { limit: 100 });
+    assignments.value = await usersApi.listUserRoles(current.value.id, { limit: assignPage.limit, offset: assignPage.offset });
   } finally {
     rolesLoading.value = false;
   }
 }
+function prevAssign() { assignPage.offset = Math.max(0, assignPage.offset - assignPage.limit); void loadAssignments(); }
+function nextAssign() { assignPage.offset = assignPage.offset + assignPage.limit; void loadAssignments(); }
+function onAssignLimitChange() { assignPage.offset = 0; void loadAssignments(); }
 
 async function loadApps() {
   if (apps.value.length) return;
@@ -206,6 +211,17 @@ onMounted(loadUsers);
             </template>
           </el-table-column>
         </el-table>
+        <div style="display:flex; align-items:center; gap:8px; margin-top:12px;">
+          <span>每页</span>
+          <el-select v-model="assignPage.limit" style="width:90px" @change="onAssignLimitChange">
+            <el-option :value="20" label="20" />
+            <el-option :value="50" label="50" />
+            <el-option :value="100" label="100" />
+          </el-select>
+          <el-button :disabled="assignPage.offset===0 || rolesLoading" @click="prevAssign">上一页</el-button>
+          <el-button :disabled="assignments.length < assignPage.limit || rolesLoading" @click="nextAssign">下一页</el-button>
+          <span style="color:#666;">offset {{ assignPage.offset }} / 本页 {{ assignments.length }} 条</span>
+        </div>
       </div>
     </el-drawer>
   </div>
