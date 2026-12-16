@@ -5,7 +5,7 @@ import type { AuditEvent } from "../api/types";
 
 const rows = ref<AuditEvent[]>([]);
 const loading = ref(false);
-const q = reactive({ action: "", outcome: "", subject_user_id: "", target_user_id: "", limit: 20, offset: 0 });
+const q = reactive<{ action: string; outcome: string; subject_user_id: string; target_user_id: string; limit: number; offset: number; range: [Date, Date] | null }>({ action: "", outcome: "", subject_user_id: "", target_user_id: "", limit: 20, offset: 0, range: null });
 
 async function load() {
   loading.value = true;
@@ -15,6 +15,8 @@ async function load() {
     if (q.outcome) params.outcome = q.outcome;
     if (q.subject_user_id) params.subject_user_id = q.subject_user_id;
     if (q.target_user_id) params.target_user_id = q.target_user_id;
+    if (q.range?.[0]) params.occurred_from = q.range[0].toISOString();
+    if (q.range?.[1]) params.occurred_to = q.range[1].toISOString();
     rows.value = await auditApi.listAuditEvents(params);
   } finally {
     loading.value = false;
@@ -22,7 +24,7 @@ async function load() {
 }
 
 function search() { q.offset = 0; void load(); }
-function reset() { q.action = ""; q.outcome = ""; q.subject_user_id = ""; q.target_user_id = ""; q.offset = 0; void load(); }
+function reset() { q.action = ""; q.outcome = ""; q.subject_user_id = ""; q.target_user_id = ""; q.range = null; q.offset = 0; void load(); }
 function prev() { q.offset = Math.max(0, q.offset - q.limit); void load(); }
 function next() { q.offset = q.offset + q.limit; void load(); }
 function onLimitChange() { q.offset = 0; void load(); }
@@ -42,6 +44,9 @@ onMounted(load);
       <el-form-item label="outcome"><el-input v-model="q.outcome" clearable style="width:140px" /></el-form-item>
       <el-form-item label="subject"><el-input v-model="q.subject_user_id" clearable style="width:220px" /></el-form-item>
       <el-form-item label="target"><el-input v-model="q.target_user_id" clearable style="width:220px" /></el-form-item>
+      <el-form-item label="时间">
+        <el-date-picker v-model="q.range" type="datetimerange" range-separator="-" start-placeholder="开始时间" end-placeholder="结束时间" style="width:360px" />
+      </el-form-item>
       <el-form-item>
         <el-button type="primary" @click="search">查询</el-button>
         <el-button @click="reset">重置</el-button>
