@@ -44,12 +44,20 @@ func (r *fakeCredRepo) FindByClientID(_ context.Context, clientID string) (*doma
 	cp := *c
 	return &cp, nil
 }
-func (r *fakeCredRepo) ListByApplicationID(_ context.Context, appID string) ([]domain.ApplicationCredential, error) {
+func (r *fakeCredRepo) ListByApplicationID(_ context.Context, appID string, limit, offset int) ([]domain.ApplicationCredential, error) {
 	var out []domain.ApplicationCredential
 	for _, c := range r.byID {
 		if c.ApplicationID == appID {
 			out = append(out, *c)
 		}
+	}
+	if offset > len(out) {
+		out = []domain.ApplicationCredential{}
+	} else {
+		out = out[offset:]
+	}
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
 	}
 	return out, nil
 }
@@ -128,7 +136,7 @@ func TestAppCredentialService_CreateListRotate(t *testing.T) {
 		t.Fatalf("secret hash mismatch")
 	}
 
-	list, err := svc.List(context.Background(), "app1")
+	list, err := svc.List(context.Background(), "app1", 20, 0)
 	if err != nil || len(list) != 1 {
 		t.Fatalf("list: %v %d", err, len(list))
 	}

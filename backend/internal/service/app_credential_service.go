@@ -55,11 +55,11 @@ func (s *AppCredentialService) Create(ctx context.Context, subject domain.Subjec
 	return cred, secret, nil
 }
 
-func (s *AppCredentialService) List(ctx context.Context, appID string) ([]domain.ApplicationCredential, error) {
+func (s *AppCredentialService) List(ctx context.Context, appID string, limit, offset int) ([]domain.ApplicationCredential, error) {
 	if _, err := s.apps.FindApplicationByID(ctx, appID); err != nil {
 		return nil, err
 	}
-	return s.repo.ListByApplicationID(ctx, appID)
+	return s.repo.ListByApplicationID(ctx, appID, limit, offset)
 }
 
 func (s *AppCredentialService) Disable(ctx context.Context, subject domain.Subject, appID, credID string) (*domain.ApplicationCredential, error) {

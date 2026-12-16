@@ -15,6 +15,7 @@ const actions = ref<Action[]>([]);
 const roles = ref<Role[]>([]);
 const permissions = ref<Permission[]>([]);
 const credentials = ref<AppCredential[]>([]);
+const credPage = reactive({ limit: 20, offset: 0 });
 const secretDialog = ref(false);
 const secretValue = ref("");
 const secretClientId = ref("");
@@ -27,7 +28,10 @@ async function loadResources() { resources.value = await rbac.listResources(appI
 async function loadActions() { actions.value = await rbac.listActions({ limit: 100 }); }
 async function loadRoles() { roles.value = await rbac.listRoles(appId.value, { limit: 100 }); }
 async function loadPermissions() { permissions.value = await rbac.listPermissions(appId.value, { limit: 100 }); }
-async function loadCredentials() { credentials.value = await rbac.listAppCredentials(appId.value); }
+async function loadCredentials() { credentials.value = await rbac.listAppCredentials(appId.value, { limit: credPage.limit, offset: credPage.offset }); }
+function prevCreds() { credPage.offset = Math.max(0, credPage.offset - credPage.limit); void loadCredentials(); }
+function nextCreds() { credPage.offset = credPage.offset + credPage.limit; void loadCredentials(); }
+function onCredLimitChange() { credPage.offset = 0; void loadCredentials(); }
 async function loadAll() { await Promise.all([loadApp(), loadResources(), loadActions(), loadRoles(), loadPermissions(), loadCredentials()]); }
 
 const resDialog = ref(false); const resEditing = ref<Resource | null>(null);
@@ -229,6 +233,17 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
             </template>
           </el-table-column>
         </el-table>
+        <div style="display:flex; align-items:center; gap:8px; margin-top:12px;">
+          <span>每页</span>
+          <el-select v-model="credPage.limit" style="width:90px" @change="onCredLimitChange">
+            <el-option :value="20" label="20" />
+            <el-option :value="50" label="50" />
+            <el-option :value="100" label="100" />
+          </el-select>
+          <el-button :disabled="credPage.offset===0" @click="prevCreds">上一页</el-button>
+          <el-button :disabled="credentials.length < credPage.limit" @click="nextCreds">下一页</el-button>
+          <span style="color:#666;">offset {{ credPage.offset }} / 本页 {{ credentials.length }} 条</span>
+        </div>
       </el-tab-pane>
     </el-tabs>
 

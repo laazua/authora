@@ -7,6 +7,7 @@ import type { Application, Role, User, UserRoleAssignment } from "../api/types";
 
 const users = ref<User[]>([]);
 const loading = ref(false);
+const page = reactive({ limit: 20, offset: 0 });
 
 const drawer = ref(false);
 const current = ref<User | null>(null);
@@ -28,11 +29,14 @@ const resetPasswordValue = ref("");
 async function loadUsers() {
   loading.value = true;
   try {
-    users.value = await usersApi.listUsers({ limit: 100 });
+    users.value = await usersApi.listUsers({ limit: page.limit, offset: page.offset });
   } finally {
     loading.value = false;
   }
 }
+function prevUsers() { page.offset = Math.max(0, page.offset - page.limit); void loadUsers(); }
+function nextUsers() { page.offset = page.offset + page.limit; void loadUsers(); }
+function onUsersLimitChange() { page.offset = 0; void loadUsers(); }
 
 async function toggleStatus(row: User) {
   const action = row.status === "active" ? "禁用" : "启用";
@@ -143,6 +147,17 @@ onMounted(loadUsers);
         </template>
       </el-table-column>
     </el-table>
+    <div style="display:flex; align-items:center; gap:8px; margin-top:12px;">
+      <span>每页</span>
+      <el-select v-model="page.limit" style="width:90px" @change="onUsersLimitChange">
+        <el-option :value="20" label="20" />
+        <el-option :value="50" label="50" />
+        <el-option :value="100" label="100" />
+      </el-select>
+      <el-button :disabled="page.offset===0 || loading" @click="prevUsers">上一页</el-button>
+      <el-button :disabled="users.length < page.limit || loading" @click="nextUsers">下一页</el-button>
+      <span style="color:#666;">offset {{ page.offset }} / 本页 {{ users.length }} 条</span>
+    </div>
 
     <el-dialog v-model="createDialog" title="新建用户" width="420px">
       <el-form label-width="80px">

@@ -34,7 +34,7 @@ func TestAppCredentialRepository_Integration(t *testing.T) {
 		t.Fatalf("find by client id: %v %+v", err, got)
 	}
 
-	list, err := credRepo.ListByApplicationID(ctx, app.ID)
+	list, err := credRepo.ListByApplicationID(ctx, app.ID, 20, 0)
 	if err != nil || len(list) != 1 {
 		t.Fatalf("list: %v %d", err, len(list))
 	}
