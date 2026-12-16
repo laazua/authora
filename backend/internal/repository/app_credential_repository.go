@@ -45,9 +45,16 @@ func (r *AppCredentialRepository) FindByClientID(ctx context.Context, clientID s
 	return &c, nil
 }
 
-func (r *AppCredentialRepository) ListByApplicationID(ctx context.Context, appID string) ([]domain.ApplicationCredential, error) {
+func (r *AppCredentialRepository) ListByApplicationID(ctx context.Context, appID string, limit, offset int) ([]domain.ApplicationCredential, error) {
 	var out []domain.ApplicationCredential
-	err := r.db.WithContext(ctx).Where("application_id = ?", appID).Order("created_at desc").Find(&out).Error
+	q := r.db.WithContext(ctx).Where("application_id = ?", appID).Order("created_at desc")
+	if limit > 0 {
+		q = q.Limit(limit)
+	}
+	if offset > 0 {
+		q = q.Offset(offset)
+	}
+	err := q.Find(&out).Error
 	return out, err
 }
 

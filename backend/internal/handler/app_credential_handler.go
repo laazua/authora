@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/authora/backend/internal/domain"
 	"github.com/authora/backend/internal/middleware"
@@ -12,7 +13,7 @@ import (
 
 type AppCredentialService interface {
 	Create(ctx context.Context, subject domain.Subject, appID string, name string, description *string) (*domain.ApplicationCredential, string, error)
-	List(ctx context.Context, appID string) ([]domain.ApplicationCredential, error)
+	List(ctx context.Context, appID string, limit, offset int) ([]domain.ApplicationCredential, error)
 	Disable(ctx context.Context, subject domain.Subject, appID, credID string) (*domain.ApplicationCredential, error)
 	Revoke(ctx context.Context, subject domain.Subject, appID, credID string) (*domain.ApplicationCredential, error)
 	Rotate(ctx context.Context, subject domain.Subject, appID, credID string) (*domain.ApplicationCredential, string, error)
@@ -55,6 +56,21 @@ func toCredentialMeta(c *domain.ApplicationCredential) credentialMeta {
 
 const timeRFC3339 = "2006-01-02T15:04:05Z07:00"
 
+func parsePage(c *gin.Context) (int, int) {
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
+	if limit <= 0 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
+	if offset < 0 {
+		offset = 0
+	}
+	return limit, offset
+}
+
 type createCredentialRequest struct {
 	Name        string  `json:"name"`
 	Description *string `json:"description"`
@@ -82,7 +98,8 @@ func (h *AppCredentialHandler) Create(c *gin.Context) {
 
 func (h *AppCredentialHandler) List(c *gin.Context) {
 	appID := c.Param("appId")
-	items, err := h.svc.List(c.Request.Context(), appID)
+	limit, offset := parsePage(c)
+	items, err := h.svc.List(c.Request.Context(), appID, limit, offset)
 	if err != nil {
 		h.writeErr(c, err)
 		return

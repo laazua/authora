@@ -115,8 +115,8 @@ export async function revokeRolePermission(roleId: string, permissionId: string)
   await apiClient.delete(`/roles/${roleId}/permissions/${permissionId}`);
 }
 
-export async function listAppCredentials(appId: string): Promise<AppCredential[]> {
-  const { data } = await apiClient.get<ApiEnvelope<AppCredential[]>>(`/applications/${appId}/credentials`);
+export async function listAppCredentials(appId: string, q: PageQuery = {}): Promise<AppCredential[]> {
+  const { data } = await apiClient.get<ApiEnvelope<AppCredential[]>>(`/applications/${appId}/credentials`, { params: q });
   return data.data ?? [];
 }
 export async function createAppCredential(appId: string, body: { name: string; description?: string }): Promise<AppCredentialWithSecret> {
