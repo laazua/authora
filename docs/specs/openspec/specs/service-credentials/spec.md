@@ -7,19 +7,19 @@ Provide application-bound service credentials so trusted backends can authentica
 ## Requirements
 
 ### Requirement: Service credentials are managed within application scope
-The system SHALL allow an authorized administrator to create, list, disable, revoke, and rotate service credentials for an application.
+The system SHALL allow an authorized administrator to create, list, disable, revoke, and rotate service credentials for an application. Each credential SHALL have a human-readable name and MAY have a description.
 
 #### Scenario: Create service credential
-- **WHEN** an authorized administrator creates a service credential for an application
-- **THEN** the system returns a `client_id` and a one-time `client_secret` and stores only a non-reversible secret hash
+- **WHEN** an authorized administrator creates a service credential for an application with a name and optional description
+- **THEN** the system returns a `client_id` and a one-time `client_secret`, stores only a non-reversible secret hash, and persists the name and description
 
 #### Scenario: List service credentials
 - **WHEN** an authorized administrator lists service credentials for an application
-- **THEN** the system returns credential metadata without secret values
+- **THEN** the system returns credential metadata including name and description without secret values
 
 #### Scenario: Rotate service credential
 - **WHEN** an authorized administrator rotates a service credential
-- **THEN** the system issues a new one-time `client_secret`, invalidates the previous secret, and keeps credential identity traceable
+- **THEN** the system issues a new one-time `client_secret`, invalidates the previous secret, and keeps credential identity and metadata traceable
 
 #### Scenario: Disabled or revoked credential cannot authenticate
 - **WHEN** a service credential is disabled or revoked

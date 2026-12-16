@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/authora/backend/internal/domain"
@@ -25,7 +26,11 @@ func NewAppCredentialService(repo domain.AppCredentialRepository, apps Applicati
 	return &AppCredentialService{repo: repo, apps: apps, hasher: hasher, audit: audit, generate: generate, now: func() time.Time { return time.Now().UTC() }}
 }
 
-func (s *AppCredentialService) Create(ctx context.Context, subject domain.Subject, appID string) (*domain.ApplicationCredential, string, error) {
+func (s *AppCredentialService) Create(ctx context.Context, subject domain.Subject, appID string, name string, description *string) (*domain.ApplicationCredential, string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, "", domain.ErrInvalidArgument
+	}
 	if _, err := s.apps.FindApplicationByID(ctx, appID); err != nil {
 		return nil, "", err
 	}
@@ -42,7 +47,7 @@ func (s *AppCredentialService) Create(ctx context.Context, subject domain.Subjec
 	if err != nil {
 		return nil, "", err
 	}
-	cred := &domain.ApplicationCredential{ApplicationID: appID, ClientID: clientID, SecretHash: hash, Status: domain.AppCredentialActive, CreatedAt: now, UpdatedAt: now}
+	cred := &domain.ApplicationCredential{ApplicationID: appID, ClientID: clientID, Name: &name, Description: description, SecretHash: hash, Status: domain.AppCredentialActive, CreatedAt: now, UpdatedAt: now}
 	if err := s.repo.Create(ctx, cred); err != nil {
 		return nil, "", err
 	}

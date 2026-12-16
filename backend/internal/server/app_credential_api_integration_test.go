@@ -70,7 +70,7 @@ func TestAppCredentials_E2E(t *testing.T) {
 	}
 
 	// create (one-time secret)
-	w = doJSON(r, http.MethodPost, "/api/v1/applications/"+app.ID+"/credentials", map[string]any{}, adminToken)
+	w = doJSON(r, http.MethodPost, "/api/v1/applications/"+app.ID+"/credentials", map[string]any{"name": "CI Key", "description": "for ci"}, adminToken)
 	if w.Code != 200 {
 		t.Fatalf("create: %d %s", w.Code, w.Body.String())
 	}
@@ -174,7 +174,7 @@ func TestTokenIntrospection_E2E(t *testing.T) {
 	adminToken := login("admin-intro", "secret123")
 	userToken := login("plain-intro", "secret123")
 
-	w := doJSON(r, http.MethodPost, "/api/v1/applications/"+app.ID+"/credentials", map[string]any{}, adminToken)
+	w := doJSON(r, http.MethodPost, "/api/v1/applications/"+app.ID+"/credentials", map[string]any{"name": "Intro Key"}, adminToken)
 	var createResp struct {
 		Data struct {
 			Credential struct {

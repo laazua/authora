@@ -100,12 +100,15 @@ func TestAppCredentialService_CreateListRotate(t *testing.T) {
 	svc := NewAppCredentialService(repo, &fakeAppLookup{app: app}, hasher, audit, func(int) (string, error) { seq++; return "gen-" + string(rune('a'+seq-1)), nil })
 	sub := domain.Subject{UserID: "u1"}
 
-	cred, secret, err := svc.Create(context.Background(), sub, "app1")
+	cred, secret, err := svc.Create(context.Background(), sub, "app1", "My Cred", nil)
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
 	if secret == "" || cred.ClientID == "" {
 		t.Fatalf("expected secret and client_id")
+	}
+	if cred.Name == nil || *cred.Name != "My Cred" {
+		t.Fatalf("expected name: %v", cred.Name)
 	}
 	if cred.SecretHash == secret {
 		t.Fatalf("secret should not be stored plain")
@@ -146,7 +149,7 @@ func TestAppCredentialService_DisableRevoke(t *testing.T) {
 	seq := 0
 	svc := NewAppCredentialService(repo, &fakeAppLookup{app: app}, fakeHasher{}, &fakeAudit{}, func(int) (string, error) { seq++; return "s-" + string(rune('a'+seq-1)), nil })
 	sub := domain.Subject{UserID: "u1"}
-	cred, _, _ := svc.Create(context.Background(), sub, "app1")
+	cred, _, _ := svc.Create(context.Background(), sub, "app1", "Cred2", nil)
 
 	disabled, err := svc.Disable(context.Background(), sub, "app1", cred.ID)
 	if err != nil || disabled.Status != domain.AppCredentialDisabled {
@@ -159,5 +162,15 @@ func TestAppCredentialService_DisableRevoke(t *testing.T) {
 	_, _, err = svc.Rotate(context.Background(), sub, "app1", cred.ID)
 	if !errors.Is(err, domain.ErrInvalidArgument) {
 		t.Fatalf("rotate revoked should fail: %v", err)
+	}
+}
+
+func TestAppCredentialService_CreateRequiresName(t *testing.T) {
+	repo := newFakeCredRepo()
+	app := &domain.Application{ID: "app1", Code: "demo", Name: "Demo", Status: domain.AppStatusActive}
+	svc := NewAppCredentialService(repo, &fakeAppLookup{app: app}, fakeHasher{}, &fakeAudit{}, func(int) (string, error) { return "tok", nil })
+	_, _, err := svc.Create(context.Background(), domain.Subject{UserID: "u1"}, "app1", "  ", nil)
+	if !errors.Is(err, domain.ErrInvalidArgument) {
+		t.Fatalf("expected invalid argument, got %v", err)
 	}
 }

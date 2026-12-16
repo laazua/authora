@@ -19,6 +19,8 @@ const secretDialog = ref(false);
 const secretValue = ref("");
 const secretClientId = ref("");
 const secretTitle = ref("服务凭证密钥");
+const credDialog = ref(false);
+const credForm = reactive({ name: "", description: "" });
 
 async function loadApp() { app.value = await rbac.getApplication(appId.value); }
 async function loadResources() { resources.value = await rbac.listResources(appId.value, { limit: 100 }); }
@@ -103,8 +105,12 @@ async function copySecret() {
   await navigator.clipboard.writeText(secretValue.value);
   ElMessage.success("已复制 client_secret");
 }
-async function createCredential() {
-  const res = await rbac.createAppCredential(appId.value);
+function openCredCreate() { credForm.name = ""; credForm.description = ""; credDialog.value = true; }
+async function submitCredCreate() {
+  const name = credForm.name.trim();
+  if (!name) { ElMessage.error("名称不能为空"); return; }
+  const res = await rbac.createAppCredential(appId.value, { name, description: credForm.description.trim() || undefined });
+  credDialog.value = false;
   showSecret("创建成功 - 请保存 client_secret", res.credential.client_id, res.client_secret);
   await loadCredentials();
 }
@@ -200,15 +206,18 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
 
       <el-tab-pane label="服务凭证" name="credentials">
         <div style="margin-bottom:8px;">
-          <el-button type="primary" @click="createCredential">新建凭证</el-button>
+          <el-button type="primary" @click="openCredCreate">新建凭证</el-button>
         </div>
         <el-alert type="warning" :closable="false" show-icon style="margin-bottom:8px;"
           title="client_secret 仅在创建/轮换时展示一次，请立即保存。" />
         <el-table :data="credentials" border size="small">
-          <el-table-column prop="client_id" label="client_id" min-width="260" />
+          <el-table-column label="名称" min-width="160">
+            <template #default="{ row }">{{ row.name || row.client_id }}</template>
+          </el-table-column>
+          <el-table-column prop="description" label="描述" min-width="180" />
+          <el-table-column prop="client_id" label="client_id" min-width="220" />
           <el-table-column prop="status" label="状态" width="100" />
           <el-table-column prop="created_at" label="创建时间" min-width="180" />
-          <el-table-column prop="updated_at" label="更新时间" min-width="180" />
           <el-table-column label="操作" width="260">
             <template #default="{ row }">
               <el-button size="small" :disabled="row.status==='revoked'" @click="rotateCredential(row)">轮换</el-button>
@@ -261,6 +270,21 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
         </el-table-column>
       </el-table>
     </el-drawer>
+
+    <el-dialog v-model="credDialog" title="新建服务凭证" width="520px">
+      <el-form label-width="80px">
+        <el-form-item label="名称" required>
+          <el-input v-model="credForm.name" maxlength="128" placeholder="如：CI 部署" />
+        </el-form-item>
+        <el-form-item label="描述">
+          <el-input v-model="credForm.description" type="textarea" :rows="2" maxlength="500" placeholder="可选" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="credDialog=false">取消</el-button>
+        <el-button type="primary" @click="submitCredCreate">创建</el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog v-model="secretDialog" :title="secretTitle" width="560px" :close-on-click-modal="false">
       <el-alert type="error" :closable="false" show-icon style="margin-bottom:12px;"

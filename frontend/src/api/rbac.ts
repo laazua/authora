@@ -119,8 +119,8 @@ export async function listAppCredentials(appId: string): Promise<AppCredential[]
   const { data } = await apiClient.get<ApiEnvelope<AppCredential[]>>(`/applications/${appId}/credentials`);
   return data.data ?? [];
 }
-export async function createAppCredential(appId: string): Promise<AppCredentialWithSecret> {
-  const { data } = await apiClient.post<ApiEnvelope<AppCredentialWithSecret>>(`/applications/${appId}/credentials`, {});
+export async function createAppCredential(appId: string, body: { name: string; description?: string }): Promise<AppCredentialWithSecret> {
+  const { data } = await apiClient.post<ApiEnvelope<AppCredentialWithSecret>>(`/applications/${appId}/credentials`, body);
   return data.data;
 }
 export async function disableAppCredential(appId: string, credId: string): Promise<AppCredential> {

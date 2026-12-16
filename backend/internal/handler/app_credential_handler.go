@@ -11,7 +11,7 @@ import (
 )
 
 type AppCredentialService interface {
-	Create(ctx context.Context, subject domain.Subject, appID string) (*domain.ApplicationCredential, string, error)
+	Create(ctx context.Context, subject domain.Subject, appID string, name string, description *string) (*domain.ApplicationCredential, string, error)
 	List(ctx context.Context, appID string) ([]domain.ApplicationCredential, error)
 	Disable(ctx context.Context, subject domain.Subject, appID, credID string) (*domain.ApplicationCredential, error)
 	Revoke(ctx context.Context, subject domain.Subject, appID, credID string) (*domain.ApplicationCredential, error)
@@ -30,6 +30,8 @@ type credentialMeta struct {
 	ID            string  `json:"id"`
 	ApplicationID string  `json:"application_id"`
 	ClientID      string  `json:"client_id"`
+	Name          *string `json:"name,omitempty"`
+	Description   *string `json:"description,omitempty"`
 	Status        string  `json:"status"`
 	CreatedAt     string  `json:"created_at"`
 	UpdatedAt     string  `json:"updated_at"`
@@ -42,10 +44,15 @@ func toCredentialMeta(c *domain.ApplicationCredential) credentialMeta {
 		s := c.RevokedAt.UTC().Format(timeRFC3339)
 		revoked = &s
 	}
-	return credentialMeta{ID: c.ID, ApplicationID: c.ApplicationID, ClientID: c.ClientID, Status: string(c.Status), CreatedAt: c.CreatedAt.UTC().Format(timeRFC3339), UpdatedAt: c.UpdatedAt.UTC().Format(timeRFC3339), RevokedAt: revoked}
+	return credentialMeta{ID: c.ID, ApplicationID: c.ApplicationID, ClientID: c.ClientID, Name: c.Name, Description: c.Description, Status: string(c.Status), CreatedAt: c.CreatedAt.UTC().Format(timeRFC3339), UpdatedAt: c.UpdatedAt.UTC().Format(timeRFC3339), RevokedAt: revoked}
 }
 
 const timeRFC3339 = "2006-01-02T15:04:05Z07:00"
+
+type createCredentialRequest struct {
+	Name        string  `json:"name"`
+	Description *string `json:"description"`
+}
 
 func (h *AppCredentialHandler) Create(c *gin.Context) {
 	subject, ok := middleware.SubjectFromContext(c)
@@ -53,8 +60,13 @@ func (h *AppCredentialHandler) Create(c *gin.Context) {
 		writeError(c, http.StatusUnauthorized, "unauthorized", "unauthorized")
 		return
 	}
+	var req createCredentialRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		writeError(c, http.StatusBadRequest, "bad_request", "invalid request")
+		return
+	}
 	appID := c.Param("appId")
-	cred, secret, err := h.svc.Create(c.Request.Context(), *subject, appID)
+	cred, secret, err := h.svc.Create(c.Request.Context(), *subject, appID, req.Name, req.Description)
 	if err != nil {
 		h.writeErr(c, err)
 		return
