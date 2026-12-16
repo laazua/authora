@@ -60,7 +60,12 @@ func (r *UserRepository) UpdateLastLoginAt(ctx context.Context, userID string, a
 
 func (r *UserRepository) List(ctx context.Context, opt domain.ListOptions) ([]domain.User, error) {
 	var users []domain.User
-	err := r.db.WithContext(ctx).Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&users).Error
+	q := r.db.WithContext(ctx).Model(&domain.User{})
+	if opt.Q != "" {
+		p := likePattern(opt.Q)
+		q = q.Where("username ILIKE ? OR display_name ILIKE ?", p, p)
+	}
+	err := q.Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&users).Error
 	return users, err
 }
 

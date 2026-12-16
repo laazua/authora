@@ -3,6 +3,7 @@ package handler
 import (
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/authora/backend/internal/domain"
 	"github.com/authora/backend/internal/middleware"
@@ -39,7 +40,8 @@ func (h *UserHandler) List(c *gin.Context) {
 	if offset < 0 {
 		offset = 0
 	}
-	users, err := h.svc.List(c.Request.Context(), domain.ListOptions{Limit: limit, Offset: offset})
+	q := strings.TrimSpace(c.Query("q"))
+	users, err := h.svc.List(c.Request.Context(), domain.ListOptions{Limit: limit, Offset: offset, Q: q})
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, "internal_error", "internal error")
 		return
