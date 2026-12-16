@@ -42,6 +42,13 @@ Authora 是一个通用的身份认证与访问授权平台，提供统一的认
 
 本仓库文档定义的是项目初始基线。尚未在 OpenSpec 中明确的业务细节，不应被视为已经确定的产品规则。具体功能状态以代码、测试和 OpenSpec 记录为准。
 
+## 运行配置（环境变量）
+
+- `DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME/DB_SSLMODE`：数据库连接（`DB_PASSWORD` 必填）
+- `REDIS_ADDR/REDIS_PASSWORD`：Redis
+- `APP_ENV`/`APP_PORT`：运行环境与端口
+- `RATE_LIMIT_LOGIN_PER_MIN`（默认 10）、`RATE_LIMIT_REFRESH_PER_MIN`（默认 30）、`RATE_LIMIT_INTROSPECT_PER_MIN`（默认 60）：按 IP 限流阈值（每分钟，非法/<=0 回退默认）
+
 ## Bootstrap 首个管理员
 
 在数据库已完成 migration 且环境变量已配置后执行：
