@@ -381,7 +381,7 @@ func TestRBACRepository_ListCount_RolePermissionsAndUserRoles_Integration(t *tes
 	if err := r.CreateRole(ctx, role); err != nil {
 		t.Fatalf("role: %v", err)
 	}
-	if err := r.BindRolePermission(ctx, &domain.RolePermission{RoleID: role.ID, PermissionID: perm.ID, CreatedAt: now}); err != nil {
+	if err := r.BindRolePermission(ctx, &domain.RolePermission{RoleID: role.ID, PermissionID: perm.ID, ApplicationID: app.ID, CreatedAt: now}); err != nil {
 		t.Fatalf("bind: %v", err)
 	}
 

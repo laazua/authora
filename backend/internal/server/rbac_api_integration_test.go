@@ -515,6 +515,13 @@ func TestUserManagement_E2E(t *testing.T) {
 	if w.Code != 200 {
 		t.Fatalf("enable: %d %s", w.Code, w.Body.String())
 	}
+	// re-login target (previous session was revoked on disable)
+	w = doJSON(r, http.MethodPost, "/api/v1/auth/login", map[string]string{"username": "target", "password": "secret123"}, "")
+	if w.Code != 200 {
+		t.Fatalf("target relogin: %d %s", w.Code, w.Body.String())
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &loginResp)
+	targetToken = loginResp.Data.AccessToken
 
 	// create user
 	w = doJSON(r, http.MethodPost, "/api/v1/users", map[string]string{"username": "alice", "display_name": "Alice", "password": "password123"}, "")
