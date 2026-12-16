@@ -67,6 +67,7 @@ Content-Type: application/json
 - 无效/过期/撤销/未知 token：200 `{ "active": false }`（不泄露失败细节）
 - 服务凭证缺失/无效/禁用/已撤销：401
 - 请求缺少 token：400
+- 超过限流：429 `too_many_requests`（按 IP 限流，默认 60/min）
 
 ### 4) 单次判权（默认，推荐用于敏感操作）
 
@@ -112,6 +113,7 @@ Authorization: Bearer <access_token>
 | 401 Unauthorized | 用户/服务凭证缺失/无效/过期/撤销 | 重新认证；不要把客户端声明当作身份 |
 | 403 Forbidden | 已认证但无权限 | 拒绝访问 |
 | 400 Bad Request | 参数缺失或非法 | 修正请求；不要重试同样的坏请求 |
+| 429 Too Many Requests | 超过限流 | 退避后重试；检查调用频率/凭证泄露 |
 | 200 + `active=false` | token 无效/过期/撤销/未知 | 拒绝访问（默认拒绝） |
 | 200 + `allowed=false` | 已认证但无该操作授权 | 拒绝访问（默认拒绝） |
 

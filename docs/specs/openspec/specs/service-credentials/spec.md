@@ -54,3 +54,14 @@ The system SHALL record audit events for service credential creation, rotation, 
 #### Scenario: Credential management produces audit record
 - **WHEN** an administrator creates, rotates, disables, or revokes a service credential
 - **THEN** the system records an audit event containing actor, action, target, outcome, and time without recording secrets
+
+### Requirement: Introspection endpoint is rate limited
+The system SHALL rate limit token introspection requests to reduce credential brute force and abuse.
+
+#### Scenario: Request within limit
+- **WHEN** a client calls the introspection endpoint within the configured rate limit
+- **THEN** the system processes the request normally
+
+#### Scenario: Request over limit
+- **WHEN** a client exceeds the configured introspection rate limit
+- **THEN** the system rejects the request with a too-many-requests error without processing introspection
