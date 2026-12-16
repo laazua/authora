@@ -118,6 +118,10 @@ The system SHALL provide a read-only audit log view for authorized administrator
 - **WHEN** an authorized administrator applies supported filters
 - **THEN** the system displays only matching audit events
 
+#### Scenario: Paginate audit logs
+- **WHEN** an authorized administrator navigates audit log pages
+- **THEN** the system displays the requested page of audit events without changing the active filters
+
 ### Requirement: Admin can manage service credentials in application detail
 The system SHALL provide a service credential management tab in application detail for authorized administrators.
 

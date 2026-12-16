@@ -23,6 +23,9 @@ async function load() {
 
 function search() { q.offset = 0; void load(); }
 function reset() { q.action = ""; q.outcome = ""; q.subject_user_id = ""; q.target_user_id = ""; q.offset = 0; void load(); }
+function prev() { q.offset = Math.max(0, q.offset - q.limit); void load(); }
+function next() { q.offset = q.offset + q.limit; void load(); }
+function onLimitChange() { q.offset = 0; void load(); }
 
 onMounted(load);
 </script>
@@ -53,5 +56,17 @@ onMounted(load);
       <el-table-column prop="target_user_id" label="target_user_id" min-width="220" />
       <el-table-column prop="detail" label="detail" min-width="160" />
     </el-table>
+
+    <div style="display:flex; align-items:center; gap:8px; margin-top:12px;">
+      <span>每页</span>
+      <el-select v-model="q.limit" style="width:90px" @change="onLimitChange">
+        <el-option :value="20" label="20" />
+        <el-option :value="50" label="50" />
+        <el-option :value="100" label="100" />
+      </el-select>
+      <el-button :disabled="q.offset===0 || loading" @click="prev">上一页</el-button>
+      <el-button :disabled="rows.length < q.limit || loading" @click="next">下一页</el-button>
+      <span style="color:#666;">offset {{ q.offset }} / 本页 {{ rows.length }} 条</span>
+    </div>
   </div>
 </template>
