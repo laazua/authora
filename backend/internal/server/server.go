@@ -14,17 +14,19 @@ import (
 )
 
 type Dependencies struct {
-	DB           *gorm.DB
-	Redis        *redis.Client
-	AuthHandler  *handler.AuthHandler
-	AuthN        func(ctx context.Context, accessToken string) (*domain.Subject, error)
-	UserRepo     handler.UserLookup
-	LoginLimiter gin.HandlerFunc
-	RefreshLimit gin.HandlerFunc
-	RBACHandler  *handler.RBACHandler
-	UserHandler  *handler.UserHandler
-	AuditHandler *handler.AuditHandler
-	Authorizer   middleware.Authorizer
+	DB                   *gorm.DB
+	Redis                *redis.Client
+	AuthHandler          *handler.AuthHandler
+	AuthN                func(ctx context.Context, accessToken string) (*domain.Subject, error)
+	UserRepo             handler.UserLookup
+	LoginLimiter         gin.HandlerFunc
+	RefreshLimit         gin.HandlerFunc
+	RBACHandler          *handler.RBACHandler
+	UserHandler          *handler.UserHandler
+	AuditHandler         *handler.AuditHandler
+	AppCredentialHandler *handler.AppCredentialHandler
+	IntrospectionHandler *handler.IntrospectionHandler
+	Authorizer           middleware.Authorizer
 }
 
 // NewRouter builds the HTTP router.
@@ -53,6 +55,9 @@ func NewRouter(deps Dependencies) *gin.Engine {
 	})
 
 	v1 := r.Group("/api/v1")
+	if deps.IntrospectionHandler != nil {
+		v1.POST("/auth/introspect", deps.IntrospectionHandler.Introspect)
+	}
 	auth := v1.Group("/auth")
 	{
 		login := auth.Group("")
@@ -110,6 +115,14 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		mgmt.GET("/applications/:appId/permissions", deps.RBACHandler.ListPermissions)
 		mgmt.GET("/permissions/:id", deps.RBACHandler.GetPermission)
 		mgmt.DELETE("/permissions/:id", deps.RBACHandler.DeletePermission)
+
+		if deps.AppCredentialHandler != nil {
+			mgmt.POST("/applications/:appId/credentials", deps.AppCredentialHandler.Create)
+			mgmt.GET("/applications/:appId/credentials", deps.AppCredentialHandler.List)
+			mgmt.POST("/applications/:appId/credentials/:credId/disable", deps.AppCredentialHandler.Disable)
+			mgmt.POST("/applications/:appId/credentials/:credId/revoke", deps.AppCredentialHandler.Revoke)
+			mgmt.POST("/applications/:appId/credentials/:credId/rotate", deps.AppCredentialHandler.Rotate)
+		}
 
 		mgmt.POST("/applications/:appId/roles", deps.RBACHandler.CreateRole)
 		mgmt.GET("/applications/:appId/roles", deps.RBACHandler.ListRoles)

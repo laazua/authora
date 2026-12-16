@@ -1,0 +1,56 @@
+# Spec Delta
+
+## Purpose
+
+Provide application-bound service credentials so trusted backends can authenticate to Authora and introspect user access tokens.
+
+## ADDED Requirements
+
+### Requirement: Service credentials are managed within application scope
+The system SHALL allow an authorized administrator to create, list, disable, revoke, and rotate service credentials for an application.
+
+#### Scenario: Create service credential
+- **WHEN** an authorized administrator creates a service credential for an application
+- **THEN** the system returns a `client_id` and a one-time `client_secret` and stores only a non-reversible secret hash
+
+#### Scenario: List service credentials
+- **WHEN** an authorized administrator lists service credentials for an application
+- **THEN** the system returns credential metadata without secret values
+
+#### Scenario: Rotate service credential
+- **WHEN** an authorized administrator rotates a service credential
+- **THEN** the system issues a new one-time `client_secret`, invalidates the previous secret, and keeps credential identity traceable
+
+#### Scenario: Disabled or revoked credential cannot authenticate
+- **WHEN** a service credential is disabled or revoked
+- **THEN** requests authenticated with that credential are rejected as unauthenticated
+
+#### Scenario: Unauthorized management is denied
+- **WHEN** an authenticated subject without the required RBAC management permission manages service credentials
+- **THEN** the system denies the request as forbidden
+
+### Requirement: Service credential can introspect user access tokens
+The system SHALL allow a caller authenticated with a valid active service credential to introspect a user access token.
+
+#### Scenario: Active user token
+- **WHEN** a valid service credential introspects a valid, unexpired, unrevoked user access token
+- **THEN** the system returns an active result containing the authenticated subject identity and session identifier
+
+#### Scenario: Inactive user token
+- **WHEN** a valid service credential introspects a missing, invalid, expired, revoked, or unknown user access token
+- **THEN** the system returns an inactive result without exposing secrets or token failure details
+
+#### Scenario: Invalid service credential
+- **WHEN** a request to the introspection endpoint uses a missing, invalid, disabled, or revoked service credential
+- **THEN** the system rejects the request as unauthenticated
+
+#### Scenario: Invalid introspection request
+- **WHEN** a valid service credential submits an introspection request without a token value
+- **THEN** the system rejects the request as invalid
+
+### Requirement: Service credential lifecycle is auditable
+The system SHALL record audit events for service credential creation, rotation, disablement, revocation, and introspection authentication failures.
+
+#### Scenario: Credential management produces audit record
+- **WHEN** an administrator creates, rotates, disables, or revokes a service credential
+- **THEN** the system records an audit event containing actor, action, target, outcome, and time without recording secrets

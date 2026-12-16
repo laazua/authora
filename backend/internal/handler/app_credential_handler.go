@@ -1,0 +1,132 @@
+package handler
+
+import (
+	"context"
+	"errors"
+	"net/http"
+
+	"github.com/authora/backend/internal/domain"
+	"github.com/authora/backend/internal/middleware"
+	"github.com/gin-gonic/gin"
+)
+
+type AppCredentialService interface {
+	Create(ctx context.Context, subject domain.Subject, appID string) (*domain.ApplicationCredential, string, error)
+	List(ctx context.Context, appID string) ([]domain.ApplicationCredential, error)
+	Disable(ctx context.Context, subject domain.Subject, appID, credID string) (*domain.ApplicationCredential, error)
+	Revoke(ctx context.Context, subject domain.Subject, appID, credID string) (*domain.ApplicationCredential, error)
+	Rotate(ctx context.Context, subject domain.Subject, appID, credID string) (*domain.ApplicationCredential, string, error)
+}
+
+type AppCredentialHandler struct {
+	svc AppCredentialService
+}
+
+func NewAppCredentialHandler(svc AppCredentialService) *AppCredentialHandler {
+	return &AppCredentialHandler{svc: svc}
+}
+
+type credentialMeta struct {
+	ID            string  `json:"id"`
+	ApplicationID string  `json:"application_id"`
+	ClientID      string  `json:"client_id"`
+	Status        string  `json:"status"`
+	CreatedAt     string  `json:"created_at"`
+	UpdatedAt     string  `json:"updated_at"`
+	RevokedAt     *string `json:"revoked_at,omitempty"`
+}
+
+func toCredentialMeta(c *domain.ApplicationCredential) credentialMeta {
+	var revoked *string
+	if c.RevokedAt != nil {
+		s := c.RevokedAt.UTC().Format(timeRFC3339)
+		revoked = &s
+	}
+	return credentialMeta{ID: c.ID, ApplicationID: c.ApplicationID, ClientID: c.ClientID, Status: string(c.Status), CreatedAt: c.CreatedAt.UTC().Format(timeRFC3339), UpdatedAt: c.UpdatedAt.UTC().Format(timeRFC3339), RevokedAt: revoked}
+}
+
+const timeRFC3339 = "2006-01-02T15:04:05Z07:00"
+
+func (h *AppCredentialHandler) Create(c *gin.Context) {
+	subject, ok := middleware.SubjectFromContext(c)
+	if !ok || subject == nil {
+		writeError(c, http.StatusUnauthorized, "unauthorized", "unauthorized")
+		return
+	}
+	appID := c.Param("appId")
+	cred, secret, err := h.svc.Create(c.Request.Context(), *subject, appID)
+	if err != nil {
+		h.writeErr(c, err)
+		return
+	}
+	writeOK(c, gin.H{"credential": toCredentialMeta(cred), "client_secret": secret})
+}
+
+func (h *AppCredentialHandler) List(c *gin.Context) {
+	appID := c.Param("appId")
+	items, err := h.svc.List(c.Request.Context(), appID)
+	if err != nil {
+		h.writeErr(c, err)
+		return
+	}
+	out := make([]credentialMeta, 0, len(items))
+	for i := range items {
+		out = append(out, toCredentialMeta(&items[i]))
+	}
+	writeOK(c, out)
+}
+
+func (h *AppCredentialHandler) Disable(c *gin.Context) {
+	subject, ok := middleware.SubjectFromContext(c)
+	if !ok || subject == nil {
+		writeError(c, http.StatusUnauthorized, "unauthorized", "unauthorized")
+		return
+	}
+	cred, err := h.svc.Disable(c.Request.Context(), *subject, c.Param("appId"), c.Param("credId"))
+	if err != nil {
+		h.writeErr(c, err)
+		return
+	}
+	writeOK(c, toCredentialMeta(cred))
+}
+
+func (h *AppCredentialHandler) Revoke(c *gin.Context) {
+	subject, ok := middleware.SubjectFromContext(c)
+	if !ok || subject == nil {
+		writeError(c, http.StatusUnauthorized, "unauthorized", "unauthorized")
+		return
+	}
+	cred, err := h.svc.Revoke(c.Request.Context(), *subject, c.Param("appId"), c.Param("credId"))
+	if err != nil {
+		h.writeErr(c, err)
+		return
+	}
+	writeOK(c, toCredentialMeta(cred))
+}
+
+func (h *AppCredentialHandler) Rotate(c *gin.Context) {
+	subject, ok := middleware.SubjectFromContext(c)
+	if !ok || subject == nil {
+		writeError(c, http.StatusUnauthorized, "unauthorized", "unauthorized")
+		return
+	}
+	cred, secret, err := h.svc.Rotate(c.Request.Context(), *subject, c.Param("appId"), c.Param("credId"))
+	if err != nil {
+		h.writeErr(c, err)
+		return
+	}
+	writeOK(c, gin.H{"credential": toCredentialMeta(cred), "client_secret": secret})
+}
+
+func (h *AppCredentialHandler) writeErr(c *gin.Context, err error) {
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+		writeError(c, http.StatusNotFound, "not_found", "not found")
+	case errors.Is(err, domain.ErrInvalidArgument):
+		writeError(c, http.StatusBadRequest, "bad_request", "invalid request")
+	case errors.Is(err, domain.ErrConflict):
+		writeError(c, http.StatusConflict, "conflict", "conflict")
+	default:
+		writeError(c, http.StatusInternalServerError, "internal_error", "internal error")
+	}
+}
