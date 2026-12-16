@@ -9,11 +9,11 @@ const loading = ref(false);
 const dialog = ref(false);
 const editing = ref<Action | null>(null);
 const form = reactive({ code: "", name: "" });
-const page = reactive({ limit: 20, offset: 0 });
+const page = reactive({ limit: 20, offset: 0, total: 0 });
 
 async function load() {
   loading.value = true;
-  try { rows.value = await rbac.listActions({ limit: page.limit, offset: page.offset }); } finally { loading.value = false; }
+  try { const r = await rbac.listActions({ limit: page.limit, offset: page.offset }); rows.value = r.items; page.total = r.total; } finally { loading.value = false; }
 }
 function prev() { page.offset = Math.max(0, page.offset - page.limit); void load(); }
 function next() { page.offset = page.offset + page.limit; void load(); }
@@ -60,7 +60,7 @@ onMounted(load);
       </el-select>
       <el-button :disabled="page.offset===0 || loading" @click="prev">上一页</el-button>
       <el-button :disabled="rows.length < page.limit || loading" @click="next">下一页</el-button>
-      <span style="color:#666;">offset {{ page.offset }} / 本页 {{ rows.length }} 条</span>
+      <span style="color:#666;">共 {{ page.total }} 条 / 本页 {{ rows.length }} 条</span>
     </div>
 
     <el-dialog v-model="dialog" :title="editing ? '编辑动作' : '新建动作'" width="420px">

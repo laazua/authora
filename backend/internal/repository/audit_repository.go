@@ -69,3 +69,27 @@ func (r *AuditRepository) List(ctx context.Context, f domain.AuditEventFilter) (
 	err := q.Order("occurred_at desc").Limit(limit).Offset(offset).Find(&out).Error
 	return out, err
 }
+
+func (r *AuditRepository) Count(ctx context.Context, f domain.AuditEventFilter) (int64, error) {
+	q := r.db.WithContext(ctx).Model(&domain.AuditEventRecord{})
+	if f.Action != "" {
+		q = q.Where("action = ?", f.Action)
+	}
+	if f.Outcome != "" {
+		q = q.Where("outcome = ?", f.Outcome)
+	}
+	if f.SubjectUserID != "" {
+		q = q.Where("subject_user_id = ?", f.SubjectUserID)
+	}
+	if f.TargetUserID != "" {
+		q = q.Where("target_user_id = ?", f.TargetUserID)
+	}
+	if f.OccurredFrom != nil {
+		q = q.Where("occurred_at >= ?", *f.OccurredFrom)
+	}
+	if f.OccurredTo != nil {
+		q = q.Where("occurred_at <= ?", *f.OccurredTo)
+	}
+	var n int64
+	return n, q.Count(&n).Error
+}

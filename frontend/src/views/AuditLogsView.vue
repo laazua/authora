@@ -5,7 +5,7 @@ import type { AuditEvent } from "../api/types";
 
 const rows = ref<AuditEvent[]>([]);
 const loading = ref(false);
-const q = reactive<{ action: string; outcome: string; subject_user_id: string; target_user_id: string; limit: number; offset: number; range: [Date, Date] | null }>({ action: "", outcome: "", subject_user_id: "", target_user_id: "", limit: 20, offset: 0, range: null });
+const q = reactive<{ action: string; outcome: string; subject_user_id: string; target_user_id: string; limit: number; offset: number; range: [Date, Date] | null; total: number }>({ action: "", outcome: "", subject_user_id: "", target_user_id: "", limit: 20, offset: 0, range: null, total: 0 });
 
 async function load() {
   loading.value = true;
@@ -17,7 +17,8 @@ async function load() {
     if (q.target_user_id) params.target_user_id = q.target_user_id;
     if (q.range?.[0]) params.occurred_from = q.range[0].toISOString();
     if (q.range?.[1]) params.occurred_to = q.range[1].toISOString();
-    rows.value = await auditApi.listAuditEvents(params);
+    const r = await auditApi.listAuditEvents(params);
+    rows.value = r.items; q.total = r.total;
   } finally {
     loading.value = false;
   }
@@ -71,7 +72,7 @@ onMounted(load);
       </el-select>
       <el-button :disabled="q.offset===0 || loading" @click="prev">上一页</el-button>
       <el-button :disabled="rows.length < q.limit || loading" @click="next">下一页</el-button>
-      <span style="color:#666;">offset {{ q.offset }} / 本页 {{ rows.length }} 条</span>
+      <span style="color:#666;">共 {{ q.total }} 条 / 本页 {{ rows.length }} 条</span>
     </div>
   </div>
 </template>

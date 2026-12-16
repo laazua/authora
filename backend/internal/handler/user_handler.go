@@ -46,7 +46,7 @@ func (h *UserHandler) List(c *gin.Context) {
 		writeError(c, http.StatusBadRequest, "bad_request", "invalid status")
 		return
 	}
-	users, err := h.svc.List(c.Request.Context(), domain.ListOptions{Limit: limit, Offset: offset, Q: q, Status: status})
+	users, total, err := h.svc.List(c.Request.Context(), domain.ListOptions{Limit: limit, Offset: offset, Q: q, Status: status})
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, "internal_error", "internal error")
 		return
@@ -55,7 +55,7 @@ func (h *UserHandler) List(c *gin.Context) {
 	for i := range users {
 		out = append(out, toUserResponse(&users[i]))
 	}
-	writeOK(c, out)
+	writeOKWithMeta(c, out, gin.H{"total": total})
 }
 
 func (h *UserHandler) Get(c *gin.Context) {

@@ -16,11 +16,11 @@ const permissions = ref<Permission[]>([]);
 const resourceOptions = ref<Resource[]>([]);
 const actionOptions = ref<Action[]>([]);
 const permissionOptions = ref<Permission[]>([]);
-const resPage = reactive({ limit: 20, offset: 0 });
-const rolePage = reactive({ limit: 20, offset: 0 });
-const permPage = reactive({ limit: 20, offset: 0 });
+const resPage = reactive({ limit: 20, offset: 0, total: 0 });
+const rolePage = reactive({ limit: 20, offset: 0, total: 0 });
+const permPage = reactive({ limit: 20, offset: 0, total: 0 });
 const credentials = ref<AppCredential[]>([]);
-const credPage = reactive({ limit: 20, offset: 0 });
+const credPage = reactive({ limit: 20, offset: 0, total: 0 });
 const secretDialog = ref(false);
 const secretValue = ref("");
 const secretClientId = ref("");
@@ -28,24 +28,24 @@ const secretTitle = ref("服务凭证密钥");
 const credDialog = ref(false);
 const credForm = reactive({ name: "", description: "" });
 
-async function listAll<T>(fetch: (q: { limit: number; offset: number }) => Promise<T[]>): Promise<T[]> {
+async function listAll<T>(fetch: (q: { limit: number; offset: number }) => Promise<{ items: T[]; total: number }>): Promise<T[]> {
   const limit = 100; let offset = 0; const out: T[] = [];
   for (;;) {
     const batch = await fetch({ limit, offset });
-    out.push(...batch);
-    if (batch.length < limit) return out;
+    out.push(...batch.items);
+    if (batch.items.length < limit) return out;
     offset += limit;
   }
 }
 
 async function loadApp() { app.value = await rbac.getApplication(appId.value); }
-async function loadResourceOptions() { resourceOptions.value = await listAll((q) => rbac.listResources(appId.value, q)); }
-async function loadActionOptions() { actionOptions.value = await listAll((q) => rbac.listActions(q)); }
-async function loadPermissionOptions() { permissionOptions.value = await listAll((q) => rbac.listPermissions(appId.value, q)); }
-async function loadResources() { resources.value = await rbac.listResources(appId.value, { limit: resPage.limit, offset: resPage.offset }); }
-async function loadRoles() { roles.value = await rbac.listRoles(appId.value, { limit: rolePage.limit, offset: rolePage.offset }); }
-async function loadPermissions() { permissions.value = await rbac.listPermissions(appId.value, { limit: permPage.limit, offset: permPage.offset }); }
-async function loadCredentials() { credentials.value = await rbac.listAppCredentials(appId.value, { limit: credPage.limit, offset: credPage.offset }); }
+async function loadResourceOptions() { resourceOptions.value = await listAll<Resource>((q) => rbac.listResources(appId.value, q)); }
+async function loadActionOptions() { actionOptions.value = await listAll<Action>((q) => rbac.listActions(q)); }
+async function loadPermissionOptions() { permissionOptions.value = await listAll<Permission>((q) => rbac.listPermissions(appId.value, q)); }
+async function loadResources() { const r = await rbac.listResources(appId.value, { limit: resPage.limit, offset: resPage.offset }); resources.value = r.items; resPage.total = r.total; }
+async function loadRoles() { const r = await rbac.listRoles(appId.value, { limit: rolePage.limit, offset: rolePage.offset }); roles.value = r.items; rolePage.total = r.total; }
+async function loadPermissions() { const r = await rbac.listPermissions(appId.value, { limit: permPage.limit, offset: permPage.offset }); permissions.value = r.items; permPage.total = r.total; }
+async function loadCredentials() { const r = await rbac.listAppCredentials(appId.value, { limit: credPage.limit, offset: credPage.offset }); credentials.value = r.items; credPage.total = r.total; }
 function prevRes() { resPage.offset = Math.max(0, resPage.offset - resPage.limit); void loadResources(); }
 function nextRes() { resPage.offset = resPage.offset + resPage.limit; void loadResources(); }
 function onResLimitChange() { resPage.offset = 0; void loadResources(); }
@@ -101,10 +101,11 @@ async function removePerm(id: string) {
 
 const bindDrawer = ref(false); const bindRole = ref<Role | null>(null);
 const rolePerms = ref<RolePermission[]>([]); const bindPermId = ref("");
-const bindPage = reactive({ limit: 20, offset: 0 });
+const bindPage = reactive({ limit: 20, offset: 0, total: 0 });
 async function loadRolePerms() {
   if (!bindRole.value) return;
-  rolePerms.value = await rbac.listRolePermissions(bindRole.value.id, { limit: bindPage.limit, offset: bindPage.offset });
+  const r = await rbac.listRolePermissions(bindRole.value.id, { limit: bindPage.limit, offset: bindPage.offset });
+  rolePerms.value = r.items; bindPage.total = r.total;
 }
 async function openBindings(role: Role) {
   bindRole.value = role; bindDrawer.value = true; bindPermId.value = "";
@@ -206,7 +207,7 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
           </el-select>
           <el-button :disabled="resPage.offset===0" @click="prevRes">上一页</el-button>
           <el-button :disabled="resources.length < resPage.limit" @click="nextRes">下一页</el-button>
-          <span style="color:#666;">offset {{ resPage.offset }} / 本页 {{ resources.length }} 条</span>
+          <span style="color:#666;">共 {{ resPage.total }} 条 / 本页 {{ resources.length }} 条</span>
         </div>
       </el-tab-pane>
 
@@ -233,7 +234,7 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
           </el-select>
           <el-button :disabled="rolePage.offset===0" @click="prevRole">上一页</el-button>
           <el-button :disabled="roles.length < rolePage.limit" @click="nextRole">下一页</el-button>
-          <span style="color:#666;">offset {{ rolePage.offset }} / 本页 {{ roles.length }} 条</span>
+          <span style="color:#666;">共 {{ rolePage.total }} 条 / 本页 {{ roles.length }} 条</span>
         </div>
       </el-tab-pane>
 
@@ -266,7 +267,7 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
           </el-select>
           <el-button :disabled="permPage.offset===0" @click="prevPerm">上一页</el-button>
           <el-button :disabled="permissions.length < permPage.limit" @click="nextPerm">下一页</el-button>
-          <span style="color:#666;">offset {{ permPage.offset }} / 本页 {{ permissions.length }} 条</span>
+          <span style="color:#666;">共 {{ permPage.total }} 条 / 本页 {{ permissions.length }} 条</span>
         </div>
       </el-tab-pane>
 
@@ -304,7 +305,7 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
           </el-select>
           <el-button :disabled="credPage.offset===0" @click="prevCreds">上一页</el-button>
           <el-button :disabled="credentials.length < credPage.limit" @click="nextCreds">下一页</el-button>
-          <span style="color:#666;">offset {{ credPage.offset }} / 本页 {{ credentials.length }} 条</span>
+          <span style="color:#666;">共 {{ credPage.total }} 条 / 本页 {{ credentials.length }} 条</span>
         </div>
       </el-tab-pane>
     </el-tabs>
@@ -358,7 +359,7 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
         </el-select>
         <el-button :disabled="bindPage.offset===0" @click="prevBind">上一页</el-button>
         <el-button :disabled="rolePerms.length < bindPage.limit" @click="nextBind">下一页</el-button>
-        <span style="color:#666;">offset {{ bindPage.offset }} / 本页 {{ rolePerms.length }} 条</span>
+        <span style="color:#666;">共 {{ bindPage.total }} 条 / 本页 {{ rolePerms.length }} 条</span>
       </div>
     </el-drawer>
 

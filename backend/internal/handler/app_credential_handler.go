@@ -13,7 +13,7 @@ import (
 
 type AppCredentialService interface {
 	Create(ctx context.Context, subject domain.Subject, appID string, name string, description *string) (*domain.ApplicationCredential, string, error)
-	List(ctx context.Context, appID string, limit, offset int) ([]domain.ApplicationCredential, error)
+	List(ctx context.Context, appID string, limit, offset int) ([]domain.ApplicationCredential, int64, error)
 	Disable(ctx context.Context, subject domain.Subject, appID, credID string) (*domain.ApplicationCredential, error)
 	Revoke(ctx context.Context, subject domain.Subject, appID, credID string) (*domain.ApplicationCredential, error)
 	Rotate(ctx context.Context, subject domain.Subject, appID, credID string) (*domain.ApplicationCredential, string, error)
@@ -99,7 +99,7 @@ func (h *AppCredentialHandler) Create(c *gin.Context) {
 func (h *AppCredentialHandler) List(c *gin.Context) {
 	appID := c.Param("appId")
 	limit, offset := parsePage(c)
-	items, err := h.svc.List(c.Request.Context(), appID, limit, offset)
+	items, total, err := h.svc.List(c.Request.Context(), appID, limit, offset)
 	if err != nil {
 		h.writeErr(c, err)
 		return
@@ -108,7 +108,7 @@ func (h *AppCredentialHandler) List(c *gin.Context) {
 	for i := range items {
 		out = append(out, toCredentialMeta(&items[i]))
 	}
-	writeOK(c, out)
+	writeOKWithMeta(c, out, gin.H{"total": total})
 }
 
 func (h *AppCredentialHandler) Disable(c *gin.Context) {

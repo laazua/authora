@@ -33,6 +33,9 @@ func (f *fakeUserAdminRepo) Create(_ context.Context, user *domain.User) error {
 func (f *fakeUserAdminRepo) List(context.Context, domain.ListOptions) ([]domain.User, error) {
 	return nil, nil
 }
+func (f *fakeUserAdminRepo) Count(context.Context, domain.ListOptions) (int64, error) {
+	return 0, nil
+}
 func (f *fakeUserAdminRepo) FindByID(_ context.Context, id string) (*domain.User, error) {
 	if f.user != nil && f.user.ID == id {
 		return f.user, nil

@@ -36,6 +36,7 @@ type AppCredentialRepository interface {
 	FindByID(ctx context.Context, id string) (*ApplicationCredential, error)
 	FindByClientID(ctx context.Context, clientID string) (*ApplicationCredential, error)
 	ListByApplicationID(ctx context.Context, appID string, limit, offset int) ([]ApplicationCredential, error)
+	CountByApplicationID(ctx context.Context, appID string) (int64, error)
 	UpdateSecretHash(ctx context.Context, id string, secretHash string, at time.Time) (*ApplicationCredential, error)
 	UpdateStatus(ctx context.Context, id string, status AppCredentialStatus, at time.Time) (*ApplicationCredential, error)
 	TouchLastUsedAt(ctx context.Context, id string, at time.Time) error
