@@ -3,7 +3,7 @@ import { computed, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
 import * as rbac from "../api/rbac";
-import type { Action, Application, Permission, Resource, Role, RolePermission } from "../api/types";
+import type { Action, AppCredential, Application, Permission, Resource, Role, RolePermission } from "../api/types";
 
 const route = useRoute();
 const appId = computed(() => String(route.params.appId || ""));
@@ -14,13 +14,19 @@ const resources = ref<Resource[]>([]);
 const actions = ref<Action[]>([]);
 const roles = ref<Role[]>([]);
 const permissions = ref<Permission[]>([]);
+const credentials = ref<AppCredential[]>([]);
+const secretDialog = ref(false);
+const secretValue = ref("");
+const secretClientId = ref("");
+const secretTitle = ref("服务凭证密钥");
 
 async function loadApp() { app.value = await rbac.getApplication(appId.value); }
 async function loadResources() { resources.value = await rbac.listResources(appId.value, { limit: 100 }); }
 async function loadActions() { actions.value = await rbac.listActions({ limit: 100 }); }
 async function loadRoles() { roles.value = await rbac.listRoles(appId.value, { limit: 100 }); }
 async function loadPermissions() { permissions.value = await rbac.listPermissions(appId.value, { limit: 100 }); }
-async function loadAll() { await Promise.all([loadApp(), loadResources(), loadActions(), loadRoles(), loadPermissions()]); }
+async function loadCredentials() { credentials.value = await rbac.listAppCredentials(appId.value); }
+async function loadAll() { await Promise.all([loadApp(), loadResources(), loadActions(), loadRoles(), loadPermissions(), loadCredentials()]); }
 
 const resDialog = ref(false); const resEditing = ref<Resource | null>(null);
 const resForm = reactive({ code: "", name: "" });
@@ -86,6 +92,40 @@ const permLabelById = (id: string) => {
   const p = permissions.value.find(x => x.id === id);
   return p ? permLabel(p) : id;
 };
+
+function showSecret(title: string, clientId: string, secret: string) {
+  secretTitle.value = title;
+  secretClientId.value = clientId;
+  secretValue.value = secret;
+  secretDialog.value = true;
+}
+async function copySecret() {
+  await navigator.clipboard.writeText(secretValue.value);
+  ElMessage.success("已复制 client_secret");
+}
+async function createCredential() {
+  const res = await rbac.createAppCredential(appId.value);
+  showSecret("创建成功 - 请保存 client_secret", res.credential.client_id, res.client_secret);
+  await loadCredentials();
+}
+async function rotateCredential(row: AppCredential) {
+  await ElMessageBox.confirm(`确认轮换凭证 ${row.client_id}？旧 secret 将立即失效。`, "确认轮换");
+  const res = await rbac.rotateAppCredential(appId.value, row.id);
+  showSecret("轮换成功 - 请保存新的 client_secret", res.credential.client_id, res.client_secret);
+  await loadCredentials();
+}
+async function disableCredential(row: AppCredential) {
+  await ElMessageBox.confirm(`确认禁用凭证 ${row.client_id}？`, "确认");
+  await rbac.disableAppCredential(appId.value, row.id);
+  ElMessage.success("已禁用");
+  await loadCredentials();
+}
+async function revokeCredential(row: AppCredential) {
+  await ElMessageBox.confirm(`确认吊销凭证 ${row.client_id}？吊销后不可恢复。`, "确认");
+  await rbac.revokeAppCredential(appId.value, row.id);
+  ElMessage.success("已吊销");
+  await loadCredentials();
+}
 
 watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
 </script>
@@ -157,6 +197,27 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
           </el-table-column>
         </el-table>
       </el-tab-pane>
+
+      <el-tab-pane label="服务凭证" name="credentials">
+        <div style="margin-bottom:8px;">
+          <el-button type="primary" @click="createCredential">新建凭证</el-button>
+        </div>
+        <el-alert type="warning" :closable="false" show-icon style="margin-bottom:8px;"
+          title="client_secret 仅在创建/轮换时展示一次，请立即保存。" />
+        <el-table :data="credentials" border size="small">
+          <el-table-column prop="client_id" label="client_id" min-width="260" />
+          <el-table-column prop="status" label="状态" width="100" />
+          <el-table-column prop="created_at" label="创建时间" min-width="180" />
+          <el-table-column prop="updated_at" label="更新时间" min-width="180" />
+          <el-table-column label="操作" width="260">
+            <template #default="{ row }">
+              <el-button size="small" :disabled="row.status==='revoked'" @click="rotateCredential(row)">轮换</el-button>
+              <el-button size="small" type="warning" :disabled="row.status!=='active'" @click="disableCredential(row)">禁用</el-button>
+              <el-button size="small" type="danger" :disabled="row.status==='revoked'" @click="revokeCredential(row)">吊销</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
     </el-tabs>
 
     <el-dialog v-model="resDialog" :title="resEditing ? '编辑资源' : '新建资源'" width="420px">
@@ -200,5 +261,22 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
         </el-table-column>
       </el-table>
     </el-drawer>
+
+    <el-dialog v-model="secretDialog" :title="secretTitle" width="560px" :close-on-click-modal="false">
+      <el-alert type="error" :closable="false" show-icon style="margin-bottom:12px;"
+        title="请立即复制保存 client_secret。关闭后将无法再次查看。" />
+      <el-form label-width="100px">
+        <el-form-item label="client_id">
+          <el-input :model-value="secretClientId" readonly />
+        </el-form-item>
+        <el-form-item label="client_secret">
+          <el-input :model-value="secretValue" readonly type="textarea" :rows="2" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="copySecret">复制 secret</el-button>
+        <el-button type="primary" @click="secretDialog=false">我已保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
