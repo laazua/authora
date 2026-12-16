@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/authora/backend/internal/domain"
@@ -81,7 +82,7 @@ func listOpts(c *gin.Context) domain.ListOptions {
 	if offset < 0 {
 		offset = 0
 	}
-	return domain.ListOptions{Limit: limit, Offset: offset}
+	return domain.ListOptions{Limit: limit, Offset: offset, Q: strings.TrimSpace(c.Query("q"))}
 }
 
 func bodyCodeName(c *gin.Context) (string, string, bool) {

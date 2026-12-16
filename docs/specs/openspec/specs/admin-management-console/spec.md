@@ -13,6 +13,10 @@ The system SHALL provide a user management view for authorized administrators to
 - **WHEN** an authorized administrator opens the user management view
 - **THEN** the system displays users with identity and status information
 
+#### Scenario: Search users
+- **WHEN** an authorized administrator searches users by keyword
+- **THEN** the system displays only users whose username or display name matches the keyword
+
 #### Scenario: Create a user
 - **WHEN** an authorized administrator submits a valid new user from the user management view
 - **THEN** the system creates the user and shows it in the user list
@@ -58,6 +62,10 @@ The system SHALL provide an application management view for authorized administr
 #### Scenario: Disable and enable application
 - **WHEN** an authorized administrator disables or enables an application
 - **THEN** the system updates the application status and shows the new status
+
+#### Scenario: Search applications
+- **WHEN** an authorized administrator searches applications by keyword
+- **THEN** the system displays only applications whose code or name matches the keyword
 
 ### Requirement: Admin can manage resources per application
 The system SHALL allow an authorized administrator to create, view, update, enable, and disable resources within an application.

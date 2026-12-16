@@ -7,17 +7,19 @@ import type { Application } from "../api/types";
 const rows = ref<Application[]>([]);
 const loading = ref(false);
 const page = reactive({ limit: 20, offset: 0 });
+const keyword = ref("");
 const dialog = ref(false);
 const editing = ref<Application | null>(null);
 const form = reactive({ code: "", name: "" });
 
 async function load() {
   loading.value = true;
-  try { rows.value = await rbac.listApplications({ limit: page.limit, offset: page.offset }); } finally { loading.value = false; }
+  try { rows.value = await rbac.listApplications({ limit: page.limit, offset: page.offset, q: keyword.value.trim() || undefined }); } finally { loading.value = false; }
 }
 function prev() { page.offset = Math.max(0, page.offset - page.limit); void load(); }
 function next() { page.offset = page.offset + page.limit; void load(); }
 function onLimitChange() { page.offset = 0; void load(); }
+function search() { page.offset = 0; void load(); }
 function openCreate() { editing.value = null; form.code = ""; form.name = ""; dialog.value = true; }
 function openEdit(row: Application) { editing.value = row; form.code = row.code; form.name = row.name; dialog.value = true; }
 async function submit() {
@@ -37,6 +39,10 @@ onMounted(load);
     <div style="display:flex; justify-content:space-between; margin-bottom:12px;">
       <h2 style="margin:0;">应用管理</h2>
       <el-button type="primary" @click="openCreate">新建应用</el-button>
+    </div>
+    <div style="display:flex; gap:8px; margin-bottom:12px;">
+      <el-input v-model="keyword" placeholder="搜索 code/名称" clearable style="width:260px;" @keyup.enter="search" @clear="search" />
+      <el-button type="primary" @click="search">搜索</el-button>
     </div>
     <el-table :data="rows" v-loading="loading" border>
       <el-table-column prop="code" label="code" />

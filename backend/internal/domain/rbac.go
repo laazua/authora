@@ -98,6 +98,7 @@ func (UserRoleAssignment) TableName() string { return "user_role_assignments" }
 type ListOptions struct {
 	Limit  int
 	Offset int
+	Q      string
 }
 
 type PermissionCode struct {

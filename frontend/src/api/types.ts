@@ -7,6 +7,7 @@ export type ApiEnvelope<T> = {
 export type PageQuery = {
   limit?: number;
   offset?: number;
+  q?: string;
 };
 
 export type User = {

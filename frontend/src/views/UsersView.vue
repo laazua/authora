@@ -8,6 +8,7 @@ import type { Application, Role, User, UserRoleAssignment } from "../api/types";
 const users = ref<User[]>([]);
 const loading = ref(false);
 const page = reactive({ limit: 20, offset: 0 });
+const keyword = ref("");
 
 const drawer = ref(false);
 const current = ref<User | null>(null);
@@ -30,7 +31,7 @@ const resetPasswordValue = ref("");
 async function loadUsers() {
   loading.value = true;
   try {
-    users.value = await usersApi.listUsers({ limit: page.limit, offset: page.offset });
+    users.value = await usersApi.listUsers({ limit: page.limit, offset: page.offset, q: keyword.value.trim() || undefined });
   } finally {
     loading.value = false;
   }
@@ -38,6 +39,7 @@ async function loadUsers() {
 function prevUsers() { page.offset = Math.max(0, page.offset - page.limit); void loadUsers(); }
 function nextUsers() { page.offset = page.offset + page.limit; void loadUsers(); }
 function onUsersLimitChange() { page.offset = 0; void loadUsers(); }
+function searchUsers() { page.offset = 0; void loadUsers(); }
 
 async function toggleStatus(row: User) {
   const action = row.status === "active" ? "禁用" : "启用";
@@ -146,6 +148,11 @@ onMounted(loadUsers);
         <el-button @click="loadUsers">刷新</el-button>
         <el-button type="primary" @click="openCreate">新建用户</el-button>
       </div>
+    </div>
+
+    <div style="display:flex; gap:8px; margin-bottom:12px;">
+      <el-input v-model="keyword" placeholder="搜索用户名/显示名" clearable style="width:260px;" @keyup.enter="searchUsers" @clear="searchUsers" />
+      <el-button type="primary" @click="searchUsers">搜索</el-button>
     </div>
 
     <el-table :data="users" v-loading="loading" border>

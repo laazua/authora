@@ -201,7 +201,12 @@ func (r *RBACRepository) FindUserRoleAssignment(ctx context.Context, userID, rol
 
 func (r *RBACRepository) ListApplications(ctx context.Context, opt domain.ListOptions) ([]domain.Application, error) {
 	var v []domain.Application
-	err := r.db.WithContext(ctx).Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
+	q := r.db.WithContext(ctx).Model(&domain.Application{})
+	if opt.Q != "" {
+		p := likePattern(opt.Q)
+		q = q.Where("code ILIKE ? OR name ILIKE ?", p, p)
+	}
+	err := q.Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
 	return v, err
 }
 func (r *RBACRepository) UpdateApplicationName(ctx context.Context, id, name string, at time.Time) (*domain.Application, error) {
