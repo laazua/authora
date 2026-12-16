@@ -88,6 +88,7 @@ func main() {
 		UserRepo:             userRepo,
 		LoginLimiter:         middleware.RateLimit(10, time.Minute),
 		RefreshLimit:         middleware.RateLimit(30, time.Minute),
+		IntrospectLimiter:    middleware.RateLimit(60, time.Minute),
 		RBACHandler:          rbacHandler,
 		UserHandler:          userHandler,
 		AuditHandler:         auditHandler,

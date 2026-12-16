@@ -139,6 +139,7 @@ paths:
                 $ref: '#/components/schemas/IntrospectionResponseEnvelope'
         '400': { description: Invalid request, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '401': { description: Invalid service credential, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '429': { description: Too many requests, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
   /authz/check:
     post:
       summary: Check permission for current subject

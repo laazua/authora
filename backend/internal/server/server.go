@@ -26,6 +26,7 @@ type Dependencies struct {
 	AuditHandler         *handler.AuditHandler
 	AppCredentialHandler *handler.AppCredentialHandler
 	IntrospectionHandler *handler.IntrospectionHandler
+	IntrospectLimiter    gin.HandlerFunc
 	Authorizer           middleware.Authorizer
 }
 
@@ -56,7 +57,11 @@ func NewRouter(deps Dependencies) *gin.Engine {
 
 	v1 := r.Group("/api/v1")
 	if deps.IntrospectionHandler != nil {
-		v1.POST("/auth/introspect", deps.IntrospectionHandler.Introspect)
+		introspect := v1.Group("")
+		if deps.IntrospectLimiter != nil {
+			introspect.Use(deps.IntrospectLimiter)
+		}
+		introspect.POST("/auth/introspect", deps.IntrospectionHandler.Introspect)
 	}
 	auth := v1.Group("/auth")
 	{
