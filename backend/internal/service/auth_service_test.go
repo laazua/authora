@@ -134,6 +134,30 @@ func (r *fakeSessionRepo) RevokeAllSessionsByUserID(_ context.Context, userID st
 	}
 	return nil
 }
+func (r *fakeSessionRepo) ListActiveByUserID(_ context.Context, userID string) ([]domain.UserSession, error) {
+	var out []domain.UserSession
+	for _, sess := range r.sessions {
+		if sess.UserID == userID && sess.RevokedAt == nil {
+			out = append(out, *sess)
+		}
+	}
+	return out, nil
+}
+func (r *fakeSessionRepo) RevokeOtherActiveSessionsByUserID(_ context.Context, userID, exceptSessionID string, at time.Time) (int64, error) {
+	var n int64
+	for _, sess := range r.sessions {
+		if sess.UserID == userID && sess.RevokedAt == nil && sess.ID != exceptSessionID {
+			sess.RevokedAt = &at
+			for _, t := range r.tokens {
+				if t.SessionID == sess.ID && t.RevokedAt == nil {
+					t.RevokedAt = &at
+				}
+			}
+			n++
+		}
+	}
+	return n, nil
+}
 func (r *fakeSessionRepo) TouchSession(_ context.Context, id string, at time.Time) error {
 	s, ok := r.sessions[id]
 	if ok {
@@ -440,5 +464,81 @@ func TestAuthService_ChangePassword_InvalidNewPassword(t *testing.T) {
 	err := svc.ChangePassword(context.Background(), domain.Subject{UserID: "u1"}, "secret", "short")
 	if !errors.Is(err, domain.ErrInvalidArgument) {
 		t.Fatalf("expected invalid arg, got %v", err)
+	}
+}
+
+func TestAuthService_ListMySessions(t *testing.T) {
+	svc, users, _, _ := newTestAuthService()
+	seedActiveUser(t, users)
+	p1, _ := svc.Login(context.Background(), "alice", "secret")
+	p2, _ := svc.Login(context.Background(), "alice", "secret")
+	sub, err := svc.AuthenticateAccessToken(context.Background(), p2.AccessToken)
+	if err != nil {
+		t.Fatalf("auth: %v", err)
+	}
+	_ = p1
+	list, err := svc.ListMySessions(context.Background(), *sub)
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if len(list) != 2 {
+		t.Fatalf("expected 2 sessions got %d", len(list))
+	}
+	current := 0
+	for _, s := range list {
+		if s.IsCurrent {
+			current++
+		}
+	}
+	if current != 1 {
+		t.Fatalf("expected 1 current got %d", current)
+	}
+}
+
+func TestAuthService_RevokeMySession_NotOwned(t *testing.T) {
+	svc, users, _, _ := newTestAuthService()
+	seedActiveUser(t, users)
+	_ = users.Create(context.Background(), &domain.User{ID: "u2", Username: "bob", PasswordHash: "hashed:secret", Status: domain.UserStatusActive})
+	p1, _ := svc.Login(context.Background(), "alice", "secret")
+	p2, _ := svc.Login(context.Background(), "bob", "secret")
+	subAlice, _ := svc.AuthenticateAccessToken(context.Background(), p1.AccessToken)
+	subBob, _ := svc.AuthenticateAccessToken(context.Background(), p2.AccessToken)
+	err := svc.RevokeMySession(context.Background(), *subAlice, subBob.SessionID)
+	if !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("expected not found got %v", err)
+	}
+}
+
+func TestAuthService_RevokeMySession_Current(t *testing.T) {
+	svc, users, _, _ := newTestAuthService()
+	seedActiveUser(t, users)
+	p, _ := svc.Login(context.Background(), "alice", "secret")
+	sub, _ := svc.AuthenticateAccessToken(context.Background(), p.AccessToken)
+	if err := svc.RevokeMySession(context.Background(), *sub, sub.SessionID); err != nil {
+		t.Fatalf("revoke: %v", err)
+	}
+	if _, err := svc.AuthenticateAccessToken(context.Background(), p.AccessToken); !errors.Is(err, domain.ErrUnauthenticated) {
+		t.Fatalf("expected unauthenticated got %v", err)
+	}
+}
+
+func TestAuthService_RevokeOtherSessions(t *testing.T) {
+	svc, users, _, _ := newTestAuthService()
+	seedActiveUser(t, users)
+	p1, _ := svc.Login(context.Background(), "alice", "secret")
+	p2, _ := svc.Login(context.Background(), "alice", "secret")
+	sub, _ := svc.AuthenticateAccessToken(context.Background(), p2.AccessToken)
+	n, err := svc.RevokeOtherSessions(context.Background(), *sub)
+	if err != nil {
+		t.Fatalf("revoke others: %v", err)
+	}
+	if n != 1 {
+		t.Fatalf("expected 1 revoked got %d", n)
+	}
+	if _, err := svc.AuthenticateAccessToken(context.Background(), p1.AccessToken); !errors.Is(err, domain.ErrUnauthenticated) {
+		t.Fatalf("other session should be revoked")
+	}
+	if _, err := svc.AuthenticateAccessToken(context.Background(), p2.AccessToken); err != nil {
+		t.Fatalf("current session should remain: %v", err)
 	}
 }

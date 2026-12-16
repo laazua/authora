@@ -267,3 +267,131 @@ func TestAuthAPI_ChangePassword(t *testing.T) {
 		t.Fatalf("login new password: %d %s", w.Code, w.Body.String())
 	}
 }
+
+func TestAuthAPI_Sessions(t *testing.T) {
+	db := openTestDB(t)
+	userRepo := repository.NewUserRepository(db)
+	sessionRepo := repository.NewSessionRepository(db)
+	auditRepo := repository.NewAuditRepository(db)
+	hasher := security.NewArgon2Hasher(security.Argon2Params{Memory: 16 * 1024, Iterations: 2, Parallelism: 1, SaltLength: 16, KeyLength: 32})
+	hash, err := hasher.Hash("secret123")
+	if err != nil {
+		t.Fatalf("hash: %v", err)
+	}
+	now := time.Now().UTC()
+	u := domainUser("alice", "Alice", hash, now)
+	if err := userRepo.Create(context.Background(), &u); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	u2 := domainUser("bob", "Bob", hash, now)
+	if err := userRepo.Create(context.Background(), &u2); err != nil {
+		t.Fatalf("create2: %v", err)
+	}
+
+	svc := service.NewAuthService(userRepo, sessionRepo, hasher, auditRepo, security.GenerateOpaqueToken, security.HashToken, service.DefaultAuthConfig())
+	r := NewRouter(Dependencies{DB: db, Redis: nil, AuthHandler: handler.NewAuthHandler(svc), AuthN: svc.AuthenticateAccessToken, UserRepo: userRepo})
+
+	login := func(user, pass string) string {
+		w := doJSON(r, http.MethodPost, "/api/v1/auth/login", map[string]string{"username": user, "password": pass}, "")
+		if w.Code != 200 {
+			t.Fatalf("login %s: %d %s", user, w.Code, w.Body.String())
+		}
+		var resp struct {
+			Data struct {
+				AccessToken string `json:"access_token"`
+			} `json:"data"`
+		}
+		_ = json.Unmarshal(w.Body.Bytes(), &resp)
+		return resp.Data.AccessToken
+	}
+
+	tokA1 := login("alice", "secret123")
+	tokA2 := login("alice", "secret123")
+	tokB := login("bob", "secret123")
+
+	// list own sessions
+	w := doJSON(r, http.MethodGet, "/api/v1/auth/sessions", nil, tokA2)
+	if w.Code != 200 {
+		t.Fatalf("list: %d %s", w.Code, w.Body.String())
+	}
+	var listResp struct {
+		Data []struct {
+			ID        string `json:"id"`
+			IsCurrent bool   `json:"is_current"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &listResp); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if len(listResp.Data) != 2 {
+		t.Fatalf("expected 2 sessions got %d", len(listResp.Data))
+	}
+	var currentID, otherID string
+	for _, s := range listResp.Data {
+		if s.IsCurrent {
+			currentID = s.ID
+		} else {
+			otherID = s.ID
+		}
+	}
+	if currentID == "" || otherID == "" {
+		t.Fatalf("expected current and other session ids: %+v", listResp.Data)
+	}
+
+	// cannot revoke other's session
+	w = doJSON(r, http.MethodGet, "/api/v1/auth/sessions", nil, tokB)
+	var listB struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &listB)
+	if len(listB.Data) == 0 {
+		t.Fatalf("bob should have session")
+	}
+	w = doJSON(r, http.MethodDelete, "/api/v1/auth/sessions/"+listB.Data[0].ID, nil, tokA2)
+	if w.Code != 404 {
+		t.Fatalf("expected 404 got %d %s", w.Code, w.Body.String())
+	}
+
+	// revoke other own session
+	w = doJSON(r, http.MethodDelete, "/api/v1/auth/sessions/"+otherID, nil, tokA2)
+	if w.Code != 204 {
+		t.Fatalf("revoke other: %d %s", w.Code, w.Body.String())
+	}
+	w = doJSON(r, http.MethodGet, "/api/v1/auth/me", nil, tokA1)
+	if w.Code != 401 {
+		t.Fatalf("revoked session should be unauthorized got %d", w.Code)
+	}
+
+	// revoke-others
+	tokA3 := login("alice", "secret123")
+	w = doJSON(r, http.MethodPost, "/api/v1/auth/sessions/revoke-others", nil, tokA2)
+	if w.Code != 200 {
+		t.Fatalf("revoke-others: %d %s", w.Code, w.Body.String())
+	}
+	w = doJSON(r, http.MethodGet, "/api/v1/auth/me", nil, tokA3)
+	if w.Code != 401 {
+		t.Fatalf("other session should be revoked got %d", w.Code)
+	}
+	w = doJSON(r, http.MethodGet, "/api/v1/auth/me", nil, tokA2)
+	if w.Code != 200 {
+		t.Fatalf("current should remain got %d", w.Code)
+	}
+
+	// revoke current session via API
+	w = doJSON(r, http.MethodDelete, "/api/v1/auth/sessions/"+currentID, nil, tokA2)
+	if w.Code != 204 {
+		t.Fatalf("revoke current: %d %s", w.Code, w.Body.String())
+	}
+	w = doJSON(r, http.MethodGet, "/api/v1/auth/me", nil, tokA2)
+	if w.Code != 401 {
+		t.Fatalf("current should be unauthorized got %d", w.Code)
+	}
+
+	// unauthenticated
+	w = doJSON(r, http.MethodGet, "/api/v1/auth/sessions", nil, "")
+	if w.Code != 401 {
+		t.Fatalf("expected 401 got %d", w.Code)
+	}
+}

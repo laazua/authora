@@ -46,6 +46,15 @@ func (r *SessionRepository) RevokeSessionByID(ctx context.Context, sessionID str
 	})
 }
 
+func (r *SessionRepository) ListActiveByUserID(ctx context.Context, userID string) ([]domain.UserSession, error) {
+	var out []domain.UserSession
+	err := r.db.WithContext(ctx).
+		Where("user_id = ? AND revoked_at IS NULL", userID).
+		Order("created_at desc").
+		Find(&out).Error
+	return out, err
+}
+
 func (r *SessionRepository) RevokeAllSessionsByUserID(ctx context.Context, userID string, at time.Time) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var ids []string
@@ -66,6 +75,34 @@ func (r *SessionRepository) RevokeAllSessionsByUserID(ctx context.Context, userI
 			Where("session_id IN ? AND revoked_at IS NULL", ids).
 			Update("revoked_at", at).Error
 	})
+}
+
+func (r *SessionRepository) RevokeOtherActiveSessionsByUserID(ctx context.Context, userID, exceptSessionID string, at time.Time) (int64, error) {
+	var count int64
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var ids []string
+		q := tx.Model(&domain.UserSession{}).
+			Where("user_id = ? AND revoked_at IS NULL", userID)
+		if exceptSessionID != "" {
+			q = q.Where("id <> ?", exceptSessionID)
+		}
+		if err := q.Pluck("id", &ids).Error; err != nil {
+			return err
+		}
+		count = int64(len(ids))
+		if len(ids) == 0 {
+			return nil
+		}
+		if err := tx.Model(&domain.UserSession{}).
+			Where("id IN ?", ids).
+			Update("revoked_at", at).Error; err != nil {
+			return err
+		}
+		return tx.Model(&domain.UserSessionToken{}).
+			Where("session_id IN ? AND revoked_at IS NULL", ids).
+			Update("revoked_at", at).Error
+	})
+	return count, err
 }
 
 func (r *SessionRepository) TouchSession(ctx context.Context, sessionID string, at time.Time) error {

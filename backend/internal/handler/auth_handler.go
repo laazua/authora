@@ -17,6 +17,9 @@ type AuthService interface {
 	Refresh(ctx context.Context, refreshToken string) (*service.TokenPair, error)
 	Logout(ctx context.Context, subject domain.Subject) error
 	ChangePassword(ctx context.Context, subject domain.Subject, currentPassword, newPassword string) error
+	ListMySessions(ctx context.Context, subject domain.Subject) ([]service.SessionView, error)
+	RevokeMySession(ctx context.Context, subject domain.Subject, sessionID string) error
+	RevokeOtherSessions(ctx context.Context, subject domain.Subject) (int64, error)
 }
 
 type AuthHandler struct {
@@ -150,6 +153,64 @@ func (h *AuthHandler) ChangePassword(c *gin.Context) {
 		}
 	}
 	c.Status(http.StatusNoContent)
+}
+
+func (h *AuthHandler) ListSessions(c *gin.Context) {
+	subject, ok := middleware.SubjectFromContext(c)
+	if !ok || subject == nil {
+		writeError(c, http.StatusUnauthorized, "unauthorized", "unauthorized")
+		return
+	}
+	items, err := h.auth.ListMySessions(c.Request.Context(), *subject)
+	if err != nil {
+		writeError(c, http.StatusInternalServerError, "internal_error", "internal error")
+		return
+	}
+	writeOK(c, items)
+}
+
+func (h *AuthHandler) RevokeSession(c *gin.Context) {
+	subject, ok := middleware.SubjectFromContext(c)
+	if !ok || subject == nil {
+		writeError(c, http.StatusUnauthorized, "unauthorized", "unauthorized")
+		return
+	}
+	sessionID := c.Param("sessionId")
+	if err := h.auth.RevokeMySession(c.Request.Context(), *subject, sessionID); err != nil {
+		switch {
+		case errors.Is(err, domain.ErrNotFound):
+			writeError(c, http.StatusNotFound, "not_found", "session not found")
+			return
+		case errors.Is(err, domain.ErrInvalidArgument):
+			writeError(c, http.StatusBadRequest, "bad_request", "invalid request")
+			return
+		case errors.Is(err, domain.ErrUnauthenticated):
+			writeError(c, http.StatusUnauthorized, "unauthorized", "unauthorized")
+			return
+		default:
+			writeError(c, http.StatusInternalServerError, "internal_error", "internal error")
+			return
+		}
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (h *AuthHandler) RevokeOtherSessions(c *gin.Context) {
+	subject, ok := middleware.SubjectFromContext(c)
+	if !ok || subject == nil {
+		writeError(c, http.StatusUnauthorized, "unauthorized", "unauthorized")
+		return
+	}
+	n, err := h.auth.RevokeOtherSessions(c.Request.Context(), *subject)
+	if err != nil {
+		if errors.Is(err, domain.ErrUnauthenticated) {
+			writeError(c, http.StatusUnauthorized, "unauthorized", "unauthorized")
+			return
+		}
+		writeError(c, http.StatusInternalServerError, "internal_error", "internal error")
+		return
+	}
+	writeOK(c, gin.H{"revoked": n})
 }
 
 func (h *AuthHandler) Me(users UserLookup) gin.HandlerFunc {

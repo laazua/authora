@@ -226,6 +226,60 @@ func (s *AuthService) AuthenticateAccessToken(ctx context.Context, accessToken s
 	return &domain.Subject{UserID: user.ID, Username: user.Username, SessionID: session.ID}, nil
 }
 
+type SessionView struct {
+	ID         string     `json:"id"`
+	CreatedAt  time.Time  `json:"created_at"`
+	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
+	IsCurrent  bool       `json:"is_current"`
+}
+
+func (s *AuthService) ListMySessions(ctx context.Context, subject domain.Subject) ([]SessionView, error) {
+	sessions, err := s.sessions.ListActiveByUserID(ctx, subject.UserID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]SessionView, 0, len(sessions))
+	for _, sess := range sessions {
+		out = append(out, SessionView{ID: sess.ID, CreatedAt: sess.CreatedAt, LastUsedAt: sess.LastUsedAt, IsCurrent: sess.ID == subject.SessionID})
+	}
+	return out, nil
+}
+
+func (s *AuthService) RevokeMySession(ctx context.Context, subject domain.Subject, sessionID string) error {
+	if sessionID == "" {
+		return domain.ErrInvalidArgument
+	}
+	sess, err := s.sessions.FindSessionByID(ctx, sessionID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.ErrNotFound
+		}
+		return err
+	}
+	if sess.UserID != subject.UserID || sess.IsRevoked() {
+		return domain.ErrNotFound
+	}
+	now := s.now()
+	if err := s.sessions.RevokeSessionByID(ctx, sessionID, now); err != nil {
+		return err
+	}
+	_ = s.audit.Record(ctx, domain.AuditEvent{Action: domain.AuditAction("session.revoked"), Outcome: domain.AuditOutcomeSuccess, SubjectUserID: subject.UserID, TargetUserID: subject.UserID, SessionID: sessionID, Detail: "self_revoked", OccurredAt: now})
+	return nil
+}
+
+func (s *AuthService) RevokeOtherSessions(ctx context.Context, subject domain.Subject) (int64, error) {
+	if subject.SessionID == "" {
+		return 0, domain.ErrUnauthenticated
+	}
+	now := s.now()
+	n, err := s.sessions.RevokeOtherActiveSessionsByUserID(ctx, subject.UserID, subject.SessionID, now)
+	if err != nil {
+		return 0, err
+	}
+	_ = s.audit.Record(ctx, domain.AuditEvent{Action: domain.AuditAction("session.revoke_others"), Outcome: domain.AuditOutcomeSuccess, SubjectUserID: subject.UserID, TargetUserID: subject.UserID, SessionID: subject.SessionID, Detail: "revoke_others", OccurredAt: now})
+	return n, nil
+}
+
 func (s *AuthService) ChangePassword(ctx context.Context, subject domain.Subject, currentPassword, newPassword string) error {
 	if len(newPassword) < 8 {
 		return domain.ErrInvalidArgument

@@ -77,6 +77,47 @@ paths:
         '204': { description: Password changed; sessions revoked }
         '400': { description: Invalid current password or invalid new password, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '401': { description: Unauthorized, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+
+  /auth/sessions:
+    get:
+      summary: List current user's active sessions
+      operationId: listMySessions
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Active sessions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionListResponseEnvelope'
+        '401': { description: Unauthorized, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+  /auth/sessions/{sessionId}:
+    delete:
+      summary: Revoke one of current user's sessions
+      operationId: revokeMySession
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: sessionId
+          required: true
+          schema: { type: string }
+      responses:
+        '204': { description: Session revoked }
+        '401': { description: Unauthorized, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '404': { description: Not found, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+  /auth/sessions/revoke-others:
+    post:
+      summary: Revoke all other active sessions for current user
+      operationId: revokeOtherSessions
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Other sessions revoked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevokeOthersResponseEnvelope'
+        '401': { description: Unauthorized, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
   /authz/check:
     post:
       summary: Check permission for current subject
@@ -428,6 +469,34 @@ components:
       properties:
         current_password: { type: string, format: password }
         new_password: { type: string, format: password, minLength: 8 }
+    SessionView:
+      type: object
+      required: [id, created_at, is_current]
+      properties:
+        id: { type: string }
+        created_at: { type: string, format: date-time }
+        last_used_at: { type: string, format: date-time, nullable: true }
+        is_current: { type: boolean }
+    SessionListResponseEnvelope:
+      type: object
+      required: [code, message, data]
+      properties:
+        code: { type: string, example: OK }
+        message: { type: string, example: success }
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/SessionView' }
+    RevokeOthersResponseEnvelope:
+      type: object
+      required: [code, message, data]
+      properties:
+        code: { type: string, example: OK }
+        message: { type: string, example: success }
+        data:
+          type: object
+          required: [revoked]
+          properties:
+            revoked: { type: integer }
     PermissionCode:
       type: object
       required: [resource_code, action_code]
