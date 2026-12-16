@@ -9,11 +9,15 @@ const loading = ref(false);
 const dialog = ref(false);
 const editing = ref<Action | null>(null);
 const form = reactive({ code: "", name: "" });
+const page = reactive({ limit: 20, offset: 0 });
 
 async function load() {
   loading.value = true;
-  try { rows.value = await rbac.listActions({ limit: 100 }); } finally { loading.value = false; }
+  try { rows.value = await rbac.listActions({ limit: page.limit, offset: page.offset }); } finally { loading.value = false; }
 }
+function prev() { page.offset = Math.max(0, page.offset - page.limit); void load(); }
+function next() { page.offset = page.offset + page.limit; void load(); }
+function onLimitChange() { page.offset = 0; void load(); }
 function openCreate() { editing.value = null; form.code = ""; form.name = ""; dialog.value = true; }
 function openEdit(row: Action) { editing.value = row; form.code = row.code; form.name = row.name; dialog.value = true; }
 async function submit() {
@@ -47,6 +51,17 @@ onMounted(load);
         </template>
       </el-table-column>
     </el-table>
+    <div style="display:flex; align-items:center; gap:8px; margin-top:12px;">
+      <span>每页</span>
+      <el-select v-model="page.limit" style="width:90px" @change="onLimitChange">
+        <el-option :value="20" label="20" />
+        <el-option :value="50" label="50" />
+        <el-option :value="100" label="100" />
+      </el-select>
+      <el-button :disabled="page.offset===0 || loading" @click="prev">上一页</el-button>
+      <el-button :disabled="rows.length < page.limit || loading" @click="next">下一页</el-button>
+      <span style="color:#666;">offset {{ page.offset }} / 本页 {{ rows.length }} 条</span>
+    </div>
 
     <el-dialog v-model="dialog" :title="editing ? '编辑动作' : '新建动作'" width="420px">
       <el-form label-width="80px">
