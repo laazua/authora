@@ -21,6 +21,11 @@ const active = computed(() => {
   if (route.path.startsWith("/sessions")) return "/sessions";
   return "/";
 });
+const pageTitle = computed(() => {
+  if (route.path.startsWith("/applications/")) return "应用详情";
+  const map: Record<string, string> = { "/": "概览", "/users": "用户管理", "/applications": "应用管理", "/actions": "动作管理", "/audit-logs": "审计日志", "/sessions": "我的会话" };
+  return map[route.path] || "Authora";
+});
 
 const showChangePassword = ref(false);
 const changeForm = reactive({ current_password: "", new_password: "", confirm_password: "" });
@@ -69,10 +74,13 @@ async function onLogout() {
 
 <template>
   <el-container style="min-height: 100vh;">
-    <el-aside width="220px" style="border-right: 1px solid #eee;">
-      <div style="padding: 16px; font-weight: 700;">Authora</div>
-      <el-menu :default-active="active" router>
-        <el-menu-item index="/">首页</el-menu-item>
+    <el-aside width="220px" class="aside">
+      <div class="brand">
+        <div class="brand-title">Authora</div>
+        <div class="brand-sub">统一身份与授权</div>
+      </div>
+      <el-menu :default-active="active" router class="menu">
+        <el-menu-item index="/">概览</el-menu-item>
         <el-menu-item v-if="canUser" index="/users">用户管理</el-menu-item>
         <el-menu-item v-if="canRBAC" index="/applications">应用管理</el-menu-item>
         <el-menu-item v-if="canRBAC" index="/actions">动作管理</el-menu-item>
@@ -81,15 +89,21 @@ async function onLogout() {
       </el-menu>
     </el-aside>
     <el-container>
-      <el-header style="display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #eee;">
-        <div>{{ auth.user?.display_name }} ({{ auth.user?.username }})</div>
-        <div style="display:flex; gap:8px;">
+      <el-header class="header">
+        <div>
+          <div class="header-title">{{ pageTitle }}</div>
+          <div class="header-sub">Authora 管理控制台</div>
+        </div>
+        <div class="header-right">
+          <span class="user-name">{{ auth.user?.display_name }} <span class="user-id">({{ auth.user?.username }})</span></span>
           <el-button size="small" @click="openChangePassword">修改密码</el-button>
           <el-button size="small" @click="onLogout">退出登录</el-button>
         </div>
       </el-header>
-      <el-main>
-        <RouterView />
+      <el-main class="main">
+        <div class="content-card">
+          <RouterView />
+        </div>
       </el-main>
     </el-container>
 
@@ -112,3 +126,22 @@ async function onLogout() {
     </el-dialog>
   </el-container>
 </template>
+
+<style scoped>
+.aside { background: #1f2937; color: #e5e7eb; }
+.brand { padding: 20px 16px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+.brand-title { font-size: 20px; font-weight: 700; color: #fff; }
+.brand-sub { margin-top: 4px; font-size: 12px; color: #9ca3af; }
+.menu { border-right: none; background: transparent; }
+.menu :deep(.el-menu-item) { color: #cbd5e1; }
+.menu :deep(.el-menu-item.is-active) { background: #111827; color: #fff; }
+.menu :deep(.el-menu-item:hover) { background: #374151; }
+.header { display:flex; align-items:center; justify-content:space-between; background:#fff; border-bottom:1px solid #e5e7eb; height:64px; }
+.header-title { font-size:16px; font-weight:600; color:#111827; }
+.header-sub { font-size:12px; color:#6b7280; margin-top:2px; }
+.header-right { display:flex; gap:10px; align-items:center; }
+.user-name { color:#374151; font-size:14px; margin-right:8px; }
+.user-id { color:#6b7280; }
+.main { padding:20px; }
+.content-card { background:#fff; border:1px solid #e5e7eb; border-radius:10px; padding:20px; min-height: calc(100vh - 140px); }
+</style>

@@ -1,0 +1,16 @@
+:root {
+  --admin-bg: #f5f7fa;
+  --admin-border: #e5e7eb;
+  --admin-text: #303133;
+  --admin-muted: #909399;
+}
+
+body { margin: 0; background: var(--admin-bg); color: var(--admin-text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+
+.page-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; gap:12px; }
+.page-header h2 { margin:0; font-size:20px; font-weight:600; }
+.page-desc { margin:4px 0 0; color: var(--admin-muted); font-size:13px; }
+.toolbar { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; align-items:center; }
+.pager { display:flex; align-items:center; gap:8px; margin-top:12px; flex-wrap:wrap; }
+.pager .total { color: var(--admin-muted); font-size:13px; }
+.card-block { background:#fff; border:1px solid var(--admin-border); border-radius:8px; padding:20px; }

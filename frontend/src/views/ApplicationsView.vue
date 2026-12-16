@@ -40,33 +40,40 @@ onMounted(load);
 
 <template>
   <div>
-    <div style="display:flex; justify-content:space-between; margin-bottom:12px;">
-      <h2 style="margin:0;">应用管理</h2>
+    <div class="page-header">
+      <div>
+        <h2>应用管理</h2>
+        <p class="page-desc">管理接入 Authora 的应用与其授权模型</p>
+      </div>
       <el-button type="primary" @click="openCreate">新建应用</el-button>
     </div>
-    <div style="display:flex; gap:8px; margin-bottom:12px;">
+    <div class="toolbar">
       <el-input v-model="keyword" placeholder="搜索 code/名称" clearable style="width:260px;" @keyup.enter="search" @clear="search" />
       <el-select v-model="statusFilter" placeholder="状态" clearable style="width:140px;" @change="search" @clear="search">
-        <el-option label="active" value="active" />
-        <el-option label="disabled" value="disabled" />
+        <el-option label="启用" value="active" />
+        <el-option label="禁用" value="disabled" />
       </el-select>
       <el-button type="primary" @click="search">搜索</el-button>
     </div>
-    <el-table :data="rows" v-loading="loading" border>
-      <el-table-column prop="code" label="code" />
-      <el-table-column prop="name" label="名称" />
-      <el-table-column prop="status" label="状态" width="100" />
+    <el-table :data="rows" v-loading="loading" stripe>
+      <el-table-column prop="code" label="Code" min-width="140" />
+      <el-table-column prop="name" label="名称" min-width="160" />
+      <el-table-column label="状态" width="100">
+        <template #default="{ row }">
+          <el-tag :type="row.status === 'active' ? 'success' : 'info'" size="small">{{ row.status === 'active' ? '启用' : '禁用' }}</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column label="操作" width="320">
         <template #default="{ row }">
           <el-button size="small" @click="$router.push(`/applications/${row.id}`)">详情</el-button>
           <el-button size="small" @click="openEdit(row)">编辑</el-button>
-          <el-button size="small" :type="row.status==='active'?'warning':'success'" @click="toggle(row)">
+          <el-button size="small" :type="row.status==='active'?'warning':'success'" plain @click="toggle(row)">
             {{ row.status === 'active' ? '禁用' : '启用' }}
           </el-button>
         </template>
       </el-table-column>
     </el-table>
-    <div style="display:flex; align-items:center; gap:8px; margin-top:12px;">
+    <div class="pager">
       <span>每页</span>
       <el-select v-model="page.limit" style="width:90px" @change="onLimitChange">
         <el-option :value="20" label="20" />
@@ -75,7 +82,7 @@ onMounted(load);
       </el-select>
       <el-button :disabled="page.offset===0 || loading" @click="prev">上一页</el-button>
       <el-button :disabled="rows.length < page.limit || loading" @click="next">下一页</el-button>
-      <span style="color:#666;">共 {{ page.total }} 条 / 本页 {{ rows.length }} 条</span>
+      <span class="total">共 {{ page.total }} 条 / 本页 {{ rows.length }} 条</span>
     </div>
 
     <el-dialog v-model="dialog" :title="editing ? '编辑应用' : '新建应用'" width="420px">

@@ -35,12 +35,15 @@ onMounted(load);
 
 <template>
   <div>
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-      <h2 style="margin:0;">审计日志</h2>
+    <div class="page-header">
+      <div>
+        <h2>审计日志</h2>
+        <p class="page-desc">查看关键操作的审计记录</p>
+      </div>
       <el-button @click="load">刷新</el-button>
     </div>
 
-    <el-form :inline="true" label-width="70px" style="margin-bottom:8px;">
+    <el-form :inline="true" label-width="70px" class="toolbar" style="margin-bottom:8px;">
       <el-form-item label="action"><el-input v-model="q.action" clearable style="width:180px" /></el-form-item>
       <el-form-item label="outcome"><el-input v-model="q.outcome" clearable style="width:140px" /></el-form-item>
       <el-form-item label="subject"><el-input v-model="q.subject_user_id" clearable style="width:220px" /></el-form-item>
@@ -54,16 +57,20 @@ onMounted(load);
       </el-form-item>
     </el-form>
 
-    <el-table :data="rows" v-loading="loading" border size="small">
+    <el-table :data="rows" v-loading="loading" stripe size="small">
       <el-table-column prop="occurred_at" label="时间" min-width="180" />
       <el-table-column prop="action" label="action" min-width="140" />
-      <el-table-column prop="outcome" label="outcome" width="100" />
+      <el-table-column label="outcome" width="100">
+        <template #default="{ row }">
+          <el-tag :type="row.outcome === 'success' ? 'success' : (row.outcome === 'failure' ? 'danger' : 'info')" size="small">{{ row.outcome }}</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column prop="subject_user_id" label="subject_user_id" min-width="220" />
       <el-table-column prop="target_user_id" label="target_user_id" min-width="220" />
       <el-table-column prop="detail" label="detail" min-width="220" show-overflow-tooltip />
     </el-table>
 
-    <div style="display:flex; align-items:center; gap:8px; margin-top:12px;">
+    <div class="pager">
       <span>每页</span>
       <el-select v-model="q.limit" style="width:90px" @change="onLimitChange">
         <el-option :value="20" label="20" />
@@ -72,7 +79,7 @@ onMounted(load);
       </el-select>
       <el-button :disabled="q.offset===0 || loading" @click="prev">上一页</el-button>
       <el-button :disabled="rows.length < q.limit || loading" @click="next">下一页</el-button>
-      <span style="color:#666;">共 {{ q.total }} 条 / 本页 {{ rows.length }} 条</span>
+      <span class="total">共 {{ q.total }} 条 / 本页 {{ rows.length }} 条</span>
     </div>
   </div>
 </template>

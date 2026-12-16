@@ -145,38 +145,45 @@ onMounted(loadUsers);
 
 <template>
   <div>
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-      <h2 style="margin:0;">用户管理</h2>
+    <div class="page-header">
+      <div>
+        <h2>用户管理</h2>
+        <p class="page-desc">管理平台用户、状态与角色分配</p>
+      </div>
       <div style="display:flex; gap:8px;">
         <el-button @click="loadUsers">刷新</el-button>
         <el-button type="primary" @click="openCreate">新建用户</el-button>
       </div>
     </div>
 
-    <div style="display:flex; gap:8px; margin-bottom:12px;">
+    <div class="toolbar">
       <el-input v-model="keyword" placeholder="搜索用户名/显示名" clearable style="width:260px;" @keyup.enter="searchUsers" @clear="searchUsers" />
       <el-select v-model="statusFilter" placeholder="状态" clearable style="width:140px;" @change="searchUsers" @clear="searchUsers">
-        <el-option label="active" value="active" />
-        <el-option label="disabled" value="disabled" />
+        <el-option label="启用" value="active" />
+        <el-option label="禁用" value="disabled" />
       </el-select>
       <el-button type="primary" @click="searchUsers">搜索</el-button>
     </div>
 
-    <el-table :data="users" v-loading="loading" border>
-      <el-table-column prop="username" label="用户名" />
-      <el-table-column prop="display_name" label="显示名" />
-      <el-table-column prop="status" label="状态" width="100" />
+    <el-table :data="users" v-loading="loading" stripe>
+      <el-table-column prop="username" label="用户名" min-width="140" />
+      <el-table-column prop="display_name" label="显示名" min-width="140" />
+      <el-table-column label="状态" width="100">
+        <template #default="{ row }">
+          <el-tag :type="row.status === 'active' ? 'success' : 'info'" size="small">{{ row.status === 'active' ? '启用' : '禁用' }}</el-tag>
+        </template>
+      </el-table-column>
       <el-table-column label="操作" width="340">
         <template #default="{ row }">
           <el-button size="small" @click="openRoles(row)">角色</el-button>
           <el-button size="small" @click="openReset(row)">重置密码</el-button>
-          <el-button size="small" :type="row.status === 'active' ? 'warning' : 'success'" @click="toggleStatus(row)">
+          <el-button size="small" :type="row.status === 'active' ? 'warning' : 'success'" plain @click="toggleStatus(row)">
             {{ row.status === "active" ? "禁用" : "启用" }}
           </el-button>
         </template>
       </el-table-column>
     </el-table>
-    <div style="display:flex; align-items:center; gap:8px; margin-top:12px;">
+    <div class="pager">
       <span>每页</span>
       <el-select v-model="page.limit" style="width:90px" @change="onUsersLimitChange">
         <el-option :value="20" label="20" />
@@ -185,7 +192,7 @@ onMounted(loadUsers);
       </el-select>
       <el-button :disabled="page.offset===0 || loading" @click="prevUsers">上一页</el-button>
       <el-button :disabled="users.length < page.limit || loading" @click="nextUsers">下一页</el-button>
-      <span style="color:#666;">共 {{ page.total }} 条 / 本页 {{ users.length }} 条</span>
+      <span class="total">共 {{ page.total }} 条 / 本页 {{ users.length }} 条</span>
     </div>
 
     <el-dialog v-model="createDialog" title="新建用户" width="420px">
@@ -212,7 +219,7 @@ onMounted(loadUsers);
 
     <el-drawer v-model="drawer" :title="current ? `用户角色 - ${current.username}` : '用户角色'" size="520px">
       <div v-if="current">
-        <p>状态：{{ current.status }}</p>
+        <p>状态：<el-tag :type="current.status === 'active' ? 'success' : 'info'" size="small">{{ current.status === 'active' ? '启用' : '禁用' }}</el-tag></p>
         <h4>分配角色</h4>
         <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
           <el-select v-model="selectedAppId" placeholder="选择应用" style="width:180px;" filterable>
@@ -225,17 +232,17 @@ onMounted(loadUsers);
         </div>
 
         <h4>已分配角色</h4>
-        <el-table :data="assignments" v-loading="rolesLoading" size="small" border>
+        <el-table :data="assignments" v-loading="rolesLoading" size="small" stripe>
           <el-table-column label="角色" min-width="260">
             <template #default="{ row }">{{ roleName[row.role_id] || row.role_id }}</template>
           </el-table-column>
           <el-table-column label="操作" width="100">
             <template #default="{ row }">
-              <el-button size="small" type="danger" @click="revokeRole(row.role_id)">撤销</el-button>
+              <el-button size="small" type="danger" plain @click="revokeRole(row.role_id)">撤销</el-button>
             </template>
           </el-table-column>
         </el-table>
-        <div style="display:flex; align-items:center; gap:8px; margin-top:12px;">
+        <div class="pager">
           <span>每页</span>
           <el-select v-model="assignPage.limit" style="width:90px" @change="onAssignLimitChange">
             <el-option :value="20" label="20" />
@@ -244,7 +251,7 @@ onMounted(loadUsers);
           </el-select>
           <el-button :disabled="assignPage.offset===0 || rolesLoading" @click="prevAssign">上一页</el-button>
           <el-button :disabled="assignments.length < assignPage.limit || rolesLoading" @click="nextAssign">下一页</el-button>
-          <span style="color:#666;">共 {{ assignPage.total }} 条 / 本页 {{ assignments.length }} 条</span>
+          <span class="total">共 {{ assignPage.total }} 条 / 本页 {{ assignments.length }} 条</span>
         </div>
       </div>
     </el-drawer>
