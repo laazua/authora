@@ -71,6 +71,7 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		authed.Use(middleware.Authenticate(deps.AuthN))
 		authed.POST("/logout", deps.AuthHandler.Logout)
 		authed.GET("/me", deps.AuthHandler.Me(deps.UserRepo))
+		authed.POST("/change-password", deps.AuthHandler.ChangePassword)
 	}
 
 	if deps.RBACHandler != nil && deps.Authorizer != nil {

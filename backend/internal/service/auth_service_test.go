@@ -71,6 +71,15 @@ func (r *fakeUserRepo) UpdateStatus(_ context.Context, userID string, status dom
 	c := *u
 	return &c, nil
 }
+func (r *fakeUserRepo) UpdatePasswordHash(_ context.Context, userID, passwordHash string, at time.Time) error {
+	u, ok := r.byID[userID]
+	if !ok {
+		return domain.ErrNotFound
+	}
+	u.PasswordHash = passwordHash
+	r.byName[u.Username] = u
+	return nil
+}
 
 type fakeSessionRepo struct {
 	sessions  map[string]*domain.UserSession
@@ -370,5 +379,66 @@ func TestAuthService_DisabledUserSessionsRevokedOnRefresh(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("expected session revoked audit: %+v", audit.events)
+	}
+}
+
+func TestAuthService_ChangePassword_SuccessRevokesSessions(t *testing.T) {
+	svc, users, _, audit := newTestAuthService()
+	seedActiveUser(t, users)
+	pair, err := svc.Login(context.Background(), "alice", "secret")
+	if err != nil {
+		t.Fatalf("login: %v", err)
+	}
+	sub, err := svc.AuthenticateAccessToken(context.Background(), pair.AccessToken)
+	if err != nil {
+		t.Fatalf("auth: %v", err)
+	}
+	if err := svc.ChangePassword(context.Background(), *sub, "secret", "newsecret123"); err != nil {
+		t.Fatalf("change: %v", err)
+	}
+	if users.byID["u1"].PasswordHash != "hashed:newsecret123" {
+		t.Fatalf("password not updated")
+	}
+	if _, err := svc.AuthenticateAccessToken(context.Background(), pair.AccessToken); !errors.Is(err, domain.ErrUnauthenticated) {
+		t.Fatalf("expected revoked session, got %v", err)
+	}
+	found := false
+	for _, e := range audit.events {
+		if string(e.Action) == "user.password_change" && e.Outcome == domain.AuditOutcomeSuccess {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected password change audit: %+v", audit.events)
+	}
+}
+
+func TestAuthService_ChangePassword_WrongCurrentPassword(t *testing.T) {
+	svc, users, _, audit := newTestAuthService()
+	seedActiveUser(t, users)
+	err := svc.ChangePassword(context.Background(), domain.Subject{UserID: "u1"}, "wrongpass", "newsecret123")
+	if !errors.Is(err, domain.ErrInvalidArgument) {
+		t.Fatalf("expected invalid arg, got %v", err)
+	}
+	if users.byID["u1"].PasswordHash != "hashed:secret" {
+		t.Fatalf("password should not change")
+	}
+	found := false
+	for _, e := range audit.events {
+		if string(e.Action) == "user.password_change" && e.Outcome == domain.AuditOutcomeFailure {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected failure audit")
+	}
+}
+
+func TestAuthService_ChangePassword_InvalidNewPassword(t *testing.T) {
+	svc, users, _, _ := newTestAuthService()
+	seedActiveUser(t, users)
+	err := svc.ChangePassword(context.Background(), domain.Subject{UserID: "u1"}, "secret", "short")
+	if !errors.Is(err, domain.ErrInvalidArgument) {
+		t.Fatalf("expected invalid arg, got %v", err)
 	}
 }

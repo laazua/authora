@@ -16,6 +16,7 @@ type AuthService interface {
 	Login(ctx context.Context, username, password string) (*service.TokenPair, error)
 	Refresh(ctx context.Context, refreshToken string) (*service.TokenPair, error)
 	Logout(ctx context.Context, subject domain.Subject) error
+	ChangePassword(ctx context.Context, subject domain.Subject, currentPassword, newPassword string) error
 }
 
 type AuthHandler struct {
@@ -33,6 +34,11 @@ type loginRequest struct {
 
 type refreshRequest struct {
 	RefreshToken string `json:"refresh_token" binding:"required"`
+}
+
+type changePasswordRequest struct {
+	CurrentPassword string `json:"current_password" binding:"required"`
+	NewPassword     string `json:"new_password" binding:"required"`
 }
 
 type tokenResponse struct {
@@ -115,6 +121,33 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 		}
 		writeError(c, http.StatusInternalServerError, "internal_error", "internal error")
 		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (h *AuthHandler) ChangePassword(c *gin.Context) {
+	subject, ok := middleware.SubjectFromContext(c)
+	if !ok || subject == nil {
+		writeError(c, http.StatusUnauthorized, "unauthorized", "unauthorized")
+		return
+	}
+	var req changePasswordRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		writeError(c, http.StatusBadRequest, "bad_request", "invalid request")
+		return
+	}
+	if err := h.auth.ChangePassword(c.Request.Context(), *subject, req.CurrentPassword, req.NewPassword); err != nil {
+		switch {
+		case errors.Is(err, domain.ErrInvalidArgument):
+			writeError(c, http.StatusBadRequest, "bad_request", "invalid current password or new password")
+			return
+		case errors.Is(err, domain.ErrUnauthenticated):
+			writeError(c, http.StatusUnauthorized, "unauthorized", "unauthorized")
+			return
+		default:
+			writeError(c, http.StatusInternalServerError, "internal_error", "internal error")
+			return
+		}
 	}
 	c.Status(http.StatusNoContent)
 }
