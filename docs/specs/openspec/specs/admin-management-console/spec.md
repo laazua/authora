@@ -163,3 +163,7 @@ The system SHALL provide pagination controls for main admin list views.
 #### Scenario: Paginate user role assignments
 - **WHEN** an authorized administrator navigates a user's role assignment list
 - **THEN** the system displays the requested page of assignments
+
+#### Scenario: Paginate application resource role permission tables
+- **WHEN** an authorized administrator navigates application resources, roles, or permissions tables
+- **THEN** the system displays the requested page of items
