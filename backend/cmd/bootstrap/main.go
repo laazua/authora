@@ -153,5 +153,32 @@ func seedRBACAdmin(ctx context.Context, rbac *repository.RBACRepository, userID 
 			return err
 		}
 	}
+
+	auditRes, err := rbac.FindResourceByAppAndCode(ctx, app.ID, "audit")
+	if err != nil {
+		auditRes = &domain.Resource{ApplicationID: app.ID, Code: "audit", Name: "Audit", Status: domain.ResourceStatusActive, CreatedAt: now, UpdatedAt: now}
+		if err := rbac.CreateResource(ctx, auditRes); err != nil {
+			return err
+		}
+	}
+	readAct, err := rbac.FindActionByCode(ctx, "read")
+	if err != nil {
+		readAct = &domain.Action{Code: "read", Name: "Read", Status: domain.ActionStatusActive, CreatedAt: now, UpdatedAt: now}
+		if err := rbac.CreateAction(ctx, readAct); err != nil {
+			return err
+		}
+	}
+	auditPerm, err := rbac.FindPermissionByAppResourceAction(ctx, app.ID, auditRes.ID, readAct.ID)
+	if err != nil {
+		auditPerm = &domain.Permission{ApplicationID: app.ID, ResourceID: auditRes.ID, ActionID: readAct.ID, CreatedAt: now}
+		if err := rbac.CreatePermission(ctx, auditPerm); err != nil {
+			return err
+		}
+	}
+	if _, err := rbac.FindRolePermission(ctx, role.ID, auditPerm.ID); err != nil {
+		if err := rbac.BindRolePermission(ctx, &domain.RolePermission{RoleID: role.ID, PermissionID: auditPerm.ID, ApplicationID: app.ID, CreatedAt: now}); err != nil {
+			return err
+		}
+	}
 	return nil
 }

@@ -10,10 +10,12 @@ const route = useRoute();
 
 const canUser = computed(() => hasPermission(auth.permissions, "user", "manage"));
 const canRBAC = computed(() => hasPermission(auth.permissions, "rbac", "manage"));
+const canAudit = computed(() => hasPermission(auth.permissions, "audit", "read"));
 const active = computed(() => {
   if (route.path.startsWith("/applications")) return "/applications";
   if (route.path.startsWith("/users")) return "/users";
   if (route.path.startsWith("/actions")) return "/actions";
+  if (route.path.startsWith("/audit-logs")) return "/audit-logs";
   return "/";
 });
 
@@ -32,6 +34,7 @@ async function onLogout() {
         <el-menu-item v-if="canUser" index="/users">用户管理</el-menu-item>
         <el-menu-item v-if="canRBAC" index="/applications">应用管理</el-menu-item>
         <el-menu-item v-if="canRBAC" index="/actions">动作管理</el-menu-item>
+        <el-menu-item v-if="canAudit" index="/audit-logs">审计日志</el-menu-item>
       </el-menu>
     </el-aside>
     <el-container>

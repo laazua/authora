@@ -33,3 +33,39 @@ func (r *AuditRepository) Record(ctx context.Context, event domain.AuditEvent) e
 	}
 	return r.db.WithContext(ctx).Table("audit_events").Create(row).Error
 }
+
+func (r *AuditRepository) List(ctx context.Context, f domain.AuditEventFilter) ([]domain.AuditEventRecord, error) {
+	q := r.db.WithContext(ctx).Model(&domain.AuditEventRecord{})
+	if f.Action != "" {
+		q = q.Where("action = ?", f.Action)
+	}
+	if f.Outcome != "" {
+		q = q.Where("outcome = ?", f.Outcome)
+	}
+	if f.SubjectUserID != "" {
+		q = q.Where("subject_user_id = ?", f.SubjectUserID)
+	}
+	if f.TargetUserID != "" {
+		q = q.Where("target_user_id = ?", f.TargetUserID)
+	}
+	if f.OccurredFrom != nil {
+		q = q.Where("occurred_at >= ?", *f.OccurredFrom)
+	}
+	if f.OccurredTo != nil {
+		q = q.Where("occurred_at <= ?", *f.OccurredTo)
+	}
+	limit := f.Limit
+	if limit <= 0 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	offset := f.Offset
+	if offset < 0 {
+		offset = 0
+	}
+	var out []domain.AuditEventRecord
+	err := q.Order("occurred_at desc").Limit(limit).Offset(offset).Find(&out).Error
+	return out, err
+}

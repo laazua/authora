@@ -70,6 +70,7 @@ func main() {
 	rbacHandler := handler.NewRBACHandler(rbacRepo, rbacSvc, auditRepo)
 	userSvc := service.NewUserService(userRepo, sessionRepo, auditRepo, hasher)
 	userHandler := handler.NewUserHandler(userSvc)
+	auditHandler := handler.NewAuditHandler(auditRepo)
 
 	if cfg.Env == "production" {
 		gin.SetMode(gin.ReleaseMode)
@@ -85,6 +86,7 @@ func main() {
 		RefreshLimit: middleware.RateLimit(30, time.Minute),
 		RBACHandler:  rbacHandler,
 		UserHandler:  userHandler,
+		AuditHandler: auditHandler,
 		Authorizer:   rbacSvc.Authorize,
 	})
 

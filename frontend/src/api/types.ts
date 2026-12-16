@@ -78,3 +78,14 @@ export type UserRoleAssignment = {
   role_id: string;
   created_at: string;
 };
+
+export type AuditEvent = {
+  id: string;
+  action: string;
+  outcome: string;
+  subject_user_id?: string | null;
+  target_user_id?: string | null;
+  session_id?: string | null;
+  detail: string;
+  occurred_at: string;
+};
