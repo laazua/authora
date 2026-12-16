@@ -59,7 +59,7 @@ onMounted(load);
       <el-table-column prop="outcome" label="outcome" width="100" />
       <el-table-column prop="subject_user_id" label="subject_user_id" min-width="220" />
       <el-table-column prop="target_user_id" label="target_user_id" min-width="220" />
-      <el-table-column prop="detail" label="detail" min-width="160" />
+      <el-table-column prop="detail" label="detail" min-width="220" show-overflow-tooltip />
     </el-table>
 
     <div style="display:flex; align-items:center; gap:8px; margin-top:12px;">
