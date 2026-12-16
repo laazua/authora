@@ -56,6 +56,12 @@ const router = createRouter({
           meta: { requiresAuth: true, permission: { resource: "audit", action: "read" } },
         },
         {
+          path: "sessions",
+          name: "sessions",
+          component: () => import("../views/SessionsView.vue"),
+          meta: { requiresAuth: true },
+        },
+        {
           path: "forbidden",
           name: "forbidden",
           component: () => import("../views/AccessDeniedView.vue"),

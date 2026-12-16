@@ -56,3 +56,24 @@ export async function fetchMyPermissions(appCode: string): Promise<PermissionCod
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
   await apiClient.post("/auth/change-password", { current_password: currentPassword, new_password: newPassword });
 }
+
+export type SessionView = {
+  id: string;
+  created_at: string;
+  last_used_at?: string | null;
+  is_current: boolean;
+};
+
+export async function listMySessions(): Promise<SessionView[]> {
+  const { data } = await apiClient.get<ApiEnvelope<SessionView[]>>("/auth/sessions");
+  return data.data ?? [];
+}
+
+export async function revokeMySession(sessionId: string): Promise<void> {
+  await apiClient.delete(`/auth/sessions/${sessionId}`);
+}
+
+export async function revokeOtherSessions(): Promise<number> {
+  const { data } = await apiClient.post<ApiEnvelope<{ revoked: number }>>("/auth/sessions/revoke-others");
+  return data.data?.revoked ?? 0;
+}

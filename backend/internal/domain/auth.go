@@ -24,8 +24,10 @@ type UserRepository interface {
 type SessionRepository interface {
 	CreateSession(ctx context.Context, session *UserSession) error
 	FindSessionByID(ctx context.Context, sessionID string) (*UserSession, error)
+	ListActiveByUserID(ctx context.Context, userID string) ([]UserSession, error)
 	RevokeSessionByID(ctx context.Context, sessionID string, at time.Time) error
 	RevokeAllSessionsByUserID(ctx context.Context, userID string, at time.Time) error
+	RevokeOtherActiveSessionsByUserID(ctx context.Context, userID, exceptSessionID string, at time.Time) (int64, error)
 	TouchSession(ctx context.Context, sessionID string, at time.Time) error
 
 	CreateToken(ctx context.Context, token *UserSessionToken) error

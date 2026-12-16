@@ -18,6 +18,7 @@ const active = computed(() => {
   if (route.path.startsWith("/users")) return "/users";
   if (route.path.startsWith("/actions")) return "/actions";
   if (route.path.startsWith("/audit-logs")) return "/audit-logs";
+  if (route.path.startsWith("/sessions")) return "/sessions";
   return "/";
 });
 
@@ -76,6 +77,7 @@ async function onLogout() {
         <el-menu-item v-if="canRBAC" index="/applications">应用管理</el-menu-item>
         <el-menu-item v-if="canRBAC" index="/actions">动作管理</el-menu-item>
         <el-menu-item v-if="canAudit" index="/audit-logs">审计日志</el-menu-item>
+        <el-menu-item index="/sessions">我的会话</el-menu-item>
       </el-menu>
     </el-aside>
     <el-container>

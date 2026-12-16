@@ -72,6 +72,9 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		authed.POST("/logout", deps.AuthHandler.Logout)
 		authed.GET("/me", deps.AuthHandler.Me(deps.UserRepo))
 		authed.POST("/change-password", deps.AuthHandler.ChangePassword)
+		authed.GET("/sessions", deps.AuthHandler.ListSessions)
+		authed.DELETE("/sessions/:sessionId", deps.AuthHandler.RevokeSession)
+		authed.POST("/sessions/revoke-others", deps.AuthHandler.RevokeOtherSessions)
 	}
 
 	if deps.RBACHandler != nil && deps.Authorizer != nil {
