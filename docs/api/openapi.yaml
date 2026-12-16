@@ -61,6 +61,22 @@ paths:
       responses:
         '200': { description: Current subject, content: { application/json: { schema: { $ref: '#/components/schemas/MeResponseEnvelope' } } } }
         '401': { description: Unauthorized, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+
+  /auth/change-password:
+    post:
+      summary: Change current user's password
+      operationId: changePassword
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '204': { description: Password changed; sessions revoked }
+        '400': { description: Invalid current password or invalid new password, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { description: Unauthorized, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
   /authz/check:
     post:
       summary: Check permission for current subject
@@ -406,6 +422,12 @@ components:
       required: [password]
       properties:
         password: { type: string, format: password, minLength: 8 }
+    ChangePasswordRequest:
+      type: object
+      required: [current_password, new_password]
+      properties:
+        current_password: { type: string, format: password }
+        new_password: { type: string, format: password, minLength: 8 }
     PermissionCode:
       type: object
       required: [resource_code, action_code]

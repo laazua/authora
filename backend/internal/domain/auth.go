@@ -18,6 +18,7 @@ type UserRepository interface {
 	UpdateLastLoginAt(ctx context.Context, userID string, at time.Time) error
 	List(ctx context.Context, opt ListOptions) ([]User, error)
 	UpdateStatus(ctx context.Context, userID string, status UserStatus, at time.Time) (*User, error)
+	UpdatePasswordHash(ctx context.Context, userID, passwordHash string, at time.Time) error
 }
 
 type SessionRepository interface {

@@ -52,3 +52,7 @@ export async function fetchMyPermissions(appCode: string): Promise<PermissionCod
   );
   return data.data.permissions ?? [];
 }
+
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  await apiClient.post("/auth/change-password", { current_password: currentPassword, new_password: newPassword });
+}

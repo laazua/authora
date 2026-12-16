@@ -226,6 +226,40 @@ func (s *AuthService) AuthenticateAccessToken(ctx context.Context, accessToken s
 	return &domain.Subject{UserID: user.ID, Username: user.Username, SessionID: session.ID}, nil
 }
 
+func (s *AuthService) ChangePassword(ctx context.Context, subject domain.Subject, currentPassword, newPassword string) error {
+	if len(newPassword) < 8 {
+		return domain.ErrInvalidArgument
+	}
+	now := s.now()
+	user, err := s.users.FindByID(ctx, subject.UserID)
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return domain.ErrUnauthenticated
+		}
+		return err
+	}
+	ok, err := s.hasher.Verify(currentPassword, user.PasswordHash)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		_ = s.audit.Record(ctx, domain.AuditEvent{Action: domain.AuditAction("user.password_change"), Outcome: domain.AuditOutcomeFailure, SubjectUserID: user.ID, TargetUserID: user.ID, Detail: "invalid_current_password", OccurredAt: now})
+		return domain.ErrInvalidArgument
+	}
+	hash, err := s.hasher.Hash(newPassword)
+	if err != nil {
+		return err
+	}
+	if err := s.users.UpdatePasswordHash(ctx, user.ID, hash, now); err != nil {
+		return err
+	}
+	if err := s.sessions.RevokeAllSessionsByUserID(ctx, user.ID, now); err != nil {
+		return err
+	}
+	_ = s.audit.Record(ctx, domain.AuditEvent{Action: domain.AuditAction("user.password_change"), Outcome: domain.AuditOutcomeSuccess, SubjectUserID: user.ID, TargetUserID: user.ID, Detail: "password_changed", OccurredAt: now})
+	return nil
+}
+
 func (s *AuthService) issueTokenPair(ctx context.Context, sessionID string, now time.Time) (*TokenPair, error) {
 	pair, err := s.newTokenPair(now)
 	if err != nil {

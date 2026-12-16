@@ -206,3 +206,64 @@ func TestAuthAPI_EndToEnd(t *testing.T) {
 		}
 	}
 }
+
+func TestAuthAPI_ChangePassword(t *testing.T) {
+	db := openTestDB(t)
+	userRepo := repository.NewUserRepository(db)
+	sessionRepo := repository.NewSessionRepository(db)
+	auditRepo := repository.NewAuditRepository(db)
+	hasher := security.NewArgon2Hasher(security.Argon2Params{Memory: 16 * 1024, Iterations: 2, Parallelism: 1, SaltLength: 16, KeyLength: 32})
+	hash, err := hasher.Hash("secret123")
+	if err != nil {
+		t.Fatalf("hash: %v", err)
+	}
+	now := time.Now().UTC()
+	u := domainUser("alice", "Alice", hash, now)
+	if err := userRepo.Create(context.Background(), &u); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	svc := service.NewAuthService(userRepo, sessionRepo, hasher, auditRepo, security.GenerateOpaqueToken, security.HashToken, service.DefaultAuthConfig())
+	r := NewRouter(Dependencies{DB: db, Redis: nil, AuthHandler: handler.NewAuthHandler(svc), AuthN: svc.AuthenticateAccessToken, UserRepo: userRepo})
+
+	w := doJSON(r, http.MethodPost, "/api/v1/auth/login", map[string]string{"username": "alice", "password": "secret123"}, "")
+	if w.Code != 200 {
+		t.Fatalf("login: %d %s", w.Code, w.Body.String())
+	}
+	var login struct {
+		Data struct {
+			AccessToken string `json:"access_token"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &login)
+	token := login.Data.AccessToken
+
+	// wrong current password -> 400
+	w = doJSON(r, http.MethodPost, "/api/v1/auth/change-password", map[string]string{"current_password": "wrong", "new_password": "newsecret123"}, token)
+	if w.Code != 400 {
+		t.Fatalf("expected 400 got %d %s", w.Code, w.Body.String())
+	}
+
+	// unauthenticated -> 401
+	w = doJSON(r, http.MethodPost, "/api/v1/auth/change-password", map[string]string{"current_password": "secret123", "new_password": "newsecret123"}, "")
+	if w.Code != 401 {
+		t.Fatalf("expected 401 got %d %s", w.Code, w.Body.String())
+	}
+
+	// success -> 204, sessions revoked
+	w = doJSON(r, http.MethodPost, "/api/v1/auth/change-password", map[string]string{"current_password": "secret123", "new_password": "newsecret123"}, token)
+	if w.Code != 204 {
+		t.Fatalf("expected 204 got %d %s", w.Code, w.Body.String())
+	}
+
+	// old token no longer works
+	w = doJSON(r, http.MethodGet, "/api/v1/auth/me", nil, token)
+	if w.Code != 401 {
+		t.Fatalf("expected 401 after revoke got %d %s", w.Code, w.Body.String())
+	}
+
+	// can login with new password
+	w = doJSON(r, http.MethodPost, "/api/v1/auth/login", map[string]string{"username": "alice", "password": "newsecret123"}, "")
+	if w.Code != 200 {
+		t.Fatalf("login new password: %d %s", w.Code, w.Body.String())
+	}
+}
