@@ -1,9 +1,9 @@
 import { apiClient } from "./client";
-import type { ApiEnvelope, PageQuery, User, UserRoleAssignment } from "./types";
+import type { ApiEnvelope, PageQuery, PageResult, User, UserRoleAssignment } from "./types";
 
-export async function listUsers(q: PageQuery = {}): Promise<User[]> {
+export async function listUsers(q: PageQuery = {}): Promise<PageResult<User>> {
   const { data } = await apiClient.get<ApiEnvelope<User[]>>("/users", { params: q });
-  return data.data ?? [];
+  return { items: data.data ?? [], total: data.meta?.total ?? 0 };
 }
 
 export async function getUser(id: string): Promise<User> {
@@ -30,9 +30,9 @@ export async function resetPassword(id: string, password: string): Promise<void>
   await apiClient.post(`/users/${id}/reset-password`, { password });
 }
 
-export async function listUserRoles(userId: string, q: PageQuery = {}): Promise<UserRoleAssignment[]> {
+export async function listUserRoles(userId: string, q: PageQuery = {}): Promise<PageResult<UserRoleAssignment>> {
   const { data } = await apiClient.get<ApiEnvelope<UserRoleAssignment[]>>(`/users/${userId}/roles`, { params: q });
-  return data.data ?? [];
+  return { items: data.data ?? [], total: data.meta?.total ?? 0 };
 }
 
 export async function assignUserRole(userId: string, roleId: string): Promise<UserRoleAssignment> {

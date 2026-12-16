@@ -6,7 +6,7 @@ import type { Application } from "../api/types";
 
 const rows = ref<Application[]>([]);
 const loading = ref(false);
-const page = reactive({ limit: 20, offset: 0 });
+const page = reactive({ limit: 20, offset: 0, total: 0 });
 const keyword = ref("");
 const statusFilter = ref("");
 const dialog = ref(false);
@@ -15,7 +15,10 @@ const form = reactive({ code: "", name: "" });
 
 async function load() {
   loading.value = true;
-  try { rows.value = await rbac.listApplications({ limit: page.limit, offset: page.offset, q: keyword.value.trim() || undefined }); } finally { loading.value = false; }
+  try {
+    const r = await rbac.listApplications({ limit: page.limit, offset: page.offset, q: keyword.value.trim() || undefined, status: statusFilter.value || undefined });
+    rows.value = r.items; page.total = r.total;
+  } finally { loading.value = false; }
 }
 function prev() { page.offset = Math.max(0, page.offset - page.limit); void load(); }
 function next() { page.offset = page.offset + page.limit; void load(); }
@@ -72,7 +75,7 @@ onMounted(load);
       </el-select>
       <el-button :disabled="page.offset===0 || loading" @click="prev">上一页</el-button>
       <el-button :disabled="rows.length < page.limit || loading" @click="next">下一页</el-button>
-      <span style="color:#666;">offset {{ page.offset }} / 本页 {{ rows.length }} 条</span>
+      <span style="color:#666;">共 {{ page.total }} 条 / 本页 {{ rows.length }} 条</span>
     </div>
 
     <el-dialog v-model="dialog" :title="editing ? '编辑应用' : '新建应用'" width="420px">

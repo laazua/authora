@@ -17,18 +17,21 @@ type RBACRepo interface {
 	CreateApplication(ctx context.Context, app *domain.Application) error
 	FindApplicationByID(ctx context.Context, id string) (*domain.Application, error)
 	ListApplications(ctx context.Context, opt domain.ListOptions) ([]domain.Application, error)
+	CountApplications(ctx context.Context, opt domain.ListOptions) (int64, error)
 	UpdateApplicationName(ctx context.Context, id, name string, at time.Time) (*domain.Application, error)
 	SetApplicationStatus(ctx context.Context, id string, status domain.AppStatus, at time.Time) (*domain.Application, error)
 
 	CreateResource(ctx context.Context, r *domain.Resource) error
 	FindResourceByID(ctx context.Context, id string) (*domain.Resource, error)
 	ListResources(ctx context.Context, appID string, opt domain.ListOptions) ([]domain.Resource, error)
+	CountResources(ctx context.Context, appID string, opt domain.ListOptions) (int64, error)
 	UpdateResourceName(ctx context.Context, id, name string, at time.Time) (*domain.Resource, error)
 	SetResourceStatus(ctx context.Context, id string, status domain.ResourceStatus, at time.Time) (*domain.Resource, error)
 
 	CreateAction(ctx context.Context, a *domain.Action) error
 	FindActionByID(ctx context.Context, id string) (*domain.Action, error)
 	ListActions(ctx context.Context, opt domain.ListOptions) ([]domain.Action, error)
+	CountActions(ctx context.Context, opt domain.ListOptions) (int64, error)
 	UpdateActionName(ctx context.Context, id, name string, at time.Time) (*domain.Action, error)
 	SetActionStatus(ctx context.Context, id string, status domain.ActionStatus, at time.Time) (*domain.Action, error)
 
@@ -36,22 +39,26 @@ type RBACRepo interface {
 	FindPermissionByID(ctx context.Context, id string) (*domain.Permission, error)
 	FindPermissionByAppResourceAction(ctx context.Context, appID, resourceID, actionID string) (*domain.Permission, error)
 	ListPermissions(ctx context.Context, appID string, opt domain.ListOptions) ([]domain.Permission, error)
+	CountPermissions(ctx context.Context, appID string, opt domain.ListOptions) (int64, error)
 	DeletePermission(ctx context.Context, id string) error
 
 	CreateRole(ctx context.Context, role *domain.Role) error
 	FindRoleByID(ctx context.Context, id string) (*domain.Role, error)
 	ListRoles(ctx context.Context, appID string, opt domain.ListOptions) ([]domain.Role, error)
+	CountRoles(ctx context.Context, appID string, opt domain.ListOptions) (int64, error)
 	UpdateRoleName(ctx context.Context, id, name string, at time.Time) (*domain.Role, error)
 	SetRoleStatus(ctx context.Context, id string, status domain.RoleStatus, at time.Time) (*domain.Role, error)
 
 	BindRolePermission(ctx context.Context, rp *domain.RolePermission) error
 	FindRolePermission(ctx context.Context, roleID, permissionID string) (*domain.RolePermission, error)
 	ListRolePermissions(ctx context.Context, roleID string, opt domain.ListOptions) ([]domain.RolePermission, error)
+	CountRolePermissions(ctx context.Context, roleID string) (int64, error)
 	RevokeRolePermission(ctx context.Context, roleID, permissionID string) error
 
 	AssignUserRole(ctx context.Context, a *domain.UserRoleAssignment) error
 	FindUserRoleAssignment(ctx context.Context, userID, roleID string) (*domain.UserRoleAssignment, error)
 	ListUserRoleAssignments(ctx context.Context, userID string, opt domain.ListOptions) ([]domain.UserRoleAssignment, error)
+	CountUserRoleAssignments(ctx context.Context, userID string) (int64, error)
 	RevokeUserRole(ctx context.Context, userID, roleID string) error
 }
 type RBACAuthorizer interface {
@@ -137,7 +144,12 @@ func (h *RBACHandler) ListApplications(c *gin.Context) {
 		writeRBACError(c, err)
 		return
 	}
-	writeOK(c, v)
+	total, err := h.repo.CountApplications(c.Request.Context(), opt)
+	if err != nil {
+		writeRBACError(c, err)
+		return
+	}
+	writeOKWithMeta(c, v, gin.H{"total": total})
 }
 func (h *RBACHandler) GetApplication(c *gin.Context) {
 	v, err := h.repo.FindApplicationByID(c.Request.Context(), c.Param("appId"))
@@ -191,12 +203,18 @@ func (h *RBACHandler) CreateResource(c *gin.Context) {
 	writeOK(c, res)
 }
 func (h *RBACHandler) ListResources(c *gin.Context) {
-	v, err := h.repo.ListResources(c.Request.Context(), c.Param("appId"), listOpts(c))
+	opt := listOpts(c)
+	v, err := h.repo.ListResources(c.Request.Context(), c.Param("appId"), opt)
 	if err != nil {
 		writeRBACError(c, err)
 		return
 	}
-	writeOK(c, v)
+	total, err := h.repo.CountResources(c.Request.Context(), c.Param("appId"), opt)
+	if err != nil {
+		writeRBACError(c, err)
+		return
+	}
+	writeOKWithMeta(c, v, gin.H{"total": total})
 }
 func (h *RBACHandler) GetResource(c *gin.Context) {
 	v, err := h.repo.FindResourceByID(c.Request.Context(), c.Param("id"))
@@ -250,12 +268,18 @@ func (h *RBACHandler) CreateAction(c *gin.Context) {
 	writeOK(c, a)
 }
 func (h *RBACHandler) ListActions(c *gin.Context) {
-	v, err := h.repo.ListActions(c.Request.Context(), listOpts(c))
+	opt := listOpts(c)
+	v, err := h.repo.ListActions(c.Request.Context(), opt)
 	if err != nil {
 		writeRBACError(c, err)
 		return
 	}
-	writeOK(c, v)
+	total, err := h.repo.CountActions(c.Request.Context(), opt)
+	if err != nil {
+		writeRBACError(c, err)
+		return
+	}
+	writeOKWithMeta(c, v, gin.H{"total": total})
 }
 func (h *RBACHandler) GetAction(c *gin.Context) {
 	v, err := h.repo.FindActionByID(c.Request.Context(), c.Param("id"))
@@ -314,12 +338,18 @@ func (h *RBACHandler) CreatePermission(c *gin.Context) {
 	writeOK(c, p)
 }
 func (h *RBACHandler) ListPermissions(c *gin.Context) {
-	v, err := h.repo.ListPermissions(c.Request.Context(), c.Param("appId"), listOpts(c))
+	opt := listOpts(c)
+	v, err := h.repo.ListPermissions(c.Request.Context(), c.Param("appId"), opt)
 	if err != nil {
 		writeRBACError(c, err)
 		return
 	}
-	writeOK(c, v)
+	total, err := h.repo.CountPermissions(c.Request.Context(), c.Param("appId"), opt)
+	if err != nil {
+		writeRBACError(c, err)
+		return
+	}
+	writeOKWithMeta(c, v, gin.H{"total": total})
 }
 func (h *RBACHandler) GetPermission(c *gin.Context) {
 	v, err := h.repo.FindPermissionByID(c.Request.Context(), c.Param("id"))
@@ -354,12 +384,18 @@ func (h *RBACHandler) CreateRole(c *gin.Context) {
 	writeOK(c, role)
 }
 func (h *RBACHandler) ListRoles(c *gin.Context) {
-	v, err := h.repo.ListRoles(c.Request.Context(), c.Param("appId"), listOpts(c))
+	opt := listOpts(c)
+	v, err := h.repo.ListRoles(c.Request.Context(), c.Param("appId"), opt)
 	if err != nil {
 		writeRBACError(c, err)
 		return
 	}
-	writeOK(c, v)
+	total, err := h.repo.CountRoles(c.Request.Context(), c.Param("appId"), opt)
+	if err != nil {
+		writeRBACError(c, err)
+		return
+	}
+	writeOKWithMeta(c, v, gin.H{"total": total})
 }
 func (h *RBACHandler) GetRole(c *gin.Context) {
 	v, err := h.repo.FindRoleByID(c.Request.Context(), c.Param("roleId"))
@@ -428,12 +464,18 @@ func (h *RBACHandler) BindRolePermission(c *gin.Context) {
 	writeOK(c, rp)
 }
 func (h *RBACHandler) ListRolePermissions(c *gin.Context) {
-	v, err := h.repo.ListRolePermissions(c.Request.Context(), c.Param("roleId"), listOpts(c))
+	opt := listOpts(c)
+	v, err := h.repo.ListRolePermissions(c.Request.Context(), c.Param("roleId"), opt)
 	if err != nil {
 		writeRBACError(c, err)
 		return
 	}
-	writeOK(c, v)
+	total, err := h.repo.CountRolePermissions(c.Request.Context(), c.Param("roleId"))
+	if err != nil {
+		writeRBACError(c, err)
+		return
+	}
+	writeOKWithMeta(c, v, gin.H{"total": total})
 }
 func (h *RBACHandler) RevokeRolePermission(c *gin.Context) {
 	roleID, permissionID := c.Param("roleId"), c.Param("permissionId")
@@ -478,12 +520,18 @@ func (h *RBACHandler) AssignUserRole(c *gin.Context) {
 	writeOK(c, a)
 }
 func (h *RBACHandler) ListUserRoles(c *gin.Context) {
-	v, err := h.repo.ListUserRoleAssignments(c.Request.Context(), c.Param("userId"), listOpts(c))
+	opt := listOpts(c)
+	v, err := h.repo.ListUserRoleAssignments(c.Request.Context(), c.Param("userId"), opt)
 	if err != nil {
 		writeRBACError(c, err)
 		return
 	}
-	writeOK(c, v)
+	total, err := h.repo.CountUserRoleAssignments(c.Request.Context(), c.Param("userId"))
+	if err != nil {
+		writeRBACError(c, err)
+		return
+	}
+	writeOKWithMeta(c, v, gin.H{"total": total})
 }
 func (h *RBACHandler) RevokeUserRole(c *gin.Context) {
 	userID, roleID := c.Param("userId"), c.Param("roleId")

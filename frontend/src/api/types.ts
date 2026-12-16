@@ -2,7 +2,10 @@ export type ApiEnvelope<T> = {
   code: string;
   message: string;
   data: T;
+  meta?: { total?: number };
 };
+
+export type PageResult<T> = { items: T[]; total: number };
 
 export type PageQuery = {
   limit?: number;

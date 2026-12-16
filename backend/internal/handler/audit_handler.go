@@ -12,6 +12,7 @@ import (
 
 type AuditQuery interface {
 	List(ctx context.Context, f domain.AuditEventFilter) ([]domain.AuditEventRecord, error)
+	Count(ctx context.Context, f domain.AuditEventFilter) (int64, error)
 }
 
 type AuditHandler struct {
@@ -52,5 +53,10 @@ func (h *AuditHandler) List(c *gin.Context) {
 		writeError(c, http.StatusInternalServerError, "internal_error", "internal error")
 		return
 	}
-	writeOK(c, events)
+	total, err := h.repo.Count(c.Request.Context(), f)
+	if err != nil {
+		writeError(c, http.StatusInternalServerError, "internal_error", "internal error")
+		return
+	}
+	writeOKWithMeta(c, events, gin.H{"total": total})
 }

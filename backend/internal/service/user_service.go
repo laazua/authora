@@ -12,6 +12,7 @@ import (
 type UserAdminRepository interface {
 	Create(ctx context.Context, user *domain.User) error
 	List(ctx context.Context, opt domain.ListOptions) ([]domain.User, error)
+	Count(ctx context.Context, opt domain.ListOptions) (int64, error)
 	FindByID(ctx context.Context, id string) (*domain.User, error)
 	FindByUsername(ctx context.Context, username string) (*domain.User, error)
 	UpdateStatus(ctx context.Context, userID string, status domain.UserStatus, at time.Time) (*domain.User, error)
@@ -34,8 +35,16 @@ func NewUserService(users UserAdminRepository, sessions SessionRevoker, audit do
 	return &UserService{users: users, sessions: sessions, audit: audit, hasher: hasher, now: func() time.Time { return time.Now().UTC() }}
 }
 
-func (s *UserService) List(ctx context.Context, opt domain.ListOptions) ([]domain.User, error) {
-	return s.users.List(ctx, opt)
+func (s *UserService) List(ctx context.Context, opt domain.ListOptions) ([]domain.User, int64, error) {
+	users, err := s.users.List(ctx, opt)
+	if err != nil {
+		return nil, 0, err
+	}
+	total, err := s.users.Count(ctx, opt)
+	if err != nil {
+		return nil, 0, err
+	}
+	return users, total, nil
 }
 
 func (s *UserService) Get(ctx context.Context, id string) (*domain.User, error) {

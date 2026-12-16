@@ -7,7 +7,7 @@ import type { Application, Role, User, UserRoleAssignment } from "../api/types";
 
 const users = ref<User[]>([]);
 const loading = ref(false);
-const page = reactive({ limit: 20, offset: 0 });
+const page = reactive({ limit: 20, offset: 0, total: 0 });
 const keyword = ref("");
 const statusFilter = ref("");
 
@@ -15,7 +15,7 @@ const drawer = ref(false);
 const current = ref<User | null>(null);
 const assignments = ref<UserRoleAssignment[]>([]);
 const rolesLoading = ref(false);
-const assignPage = reactive({ limit: 20, offset: 0 });
+const assignPage = reactive({ limit: 20, offset: 0, total: 0 });
 
 const apps = ref<Application[]>([]);
 const roles = ref<Role[]>([]);
@@ -32,7 +32,8 @@ const resetPasswordValue = ref("");
 async function loadUsers() {
   loading.value = true;
   try {
-    users.value = await usersApi.listUsers({ limit: page.limit, offset: page.offset, q: keyword.value.trim() || undefined, status: statusFilter.value || undefined });
+    const r = await usersApi.listUsers({ limit: page.limit, offset: page.offset, q: keyword.value.trim() || undefined, status: statusFilter.value || undefined });
+    users.value = r.items; page.total = r.total;
   } finally {
     loading.value = false;
   }
@@ -63,7 +64,8 @@ async function loadAssignments() {
   if (!current.value) return;
   rolesLoading.value = true;
   try {
-    assignments.value = await usersApi.listUserRoles(current.value.id, { limit: assignPage.limit, offset: assignPage.offset });
+    const r = await usersApi.listUserRoles(current.value.id, { limit: assignPage.limit, offset: assignPage.offset });
+    assignments.value = r.items; assignPage.total = r.total;
   } finally {
     rolesLoading.value = false;
   }
@@ -72,20 +74,20 @@ function prevAssign() { assignPage.offset = Math.max(0, assignPage.offset - assi
 function nextAssign() { assignPage.offset = assignPage.offset + assignPage.limit; void loadAssignments(); }
 function onAssignLimitChange() { assignPage.offset = 0; void loadAssignments(); }
 
-async function listAll<T>(fetch: (q: { limit: number; offset: number }) => Promise<T[]>): Promise<T[]> {
+async function listAll<T>(fetch: (q: { limit: number; offset: number }) => Promise<{ items: T[]; total: number }>): Promise<T[]> {
   const limit = 100; let offset = 0; const out: T[] = [];
   for (;;) {
     const batch = await fetch({ limit, offset });
-    out.push(...batch);
-    if (batch.length < limit) return out;
+    out.push(...batch.items);
+    if (batch.items.length < limit) return out;
     offset += limit;
   }
 }
 
 async function loadApps() {
   if (apps.value.length) return;
-  apps.value = await listAll((q) => rbac.listApplications(q));
-  const entries = await Promise.all(apps.value.map((a) => listAll((q) => rbac.listRoles(a.id, q))));
+  apps.value = await listAll<Application>((q) => rbac.listApplications(q));
+  const entries = await Promise.all(apps.value.map((a) => listAll<Role>((q) => rbac.listRoles(a.id, q))));
   const map: Record<string, string> = {};
   entries.flat().forEach((r) => { map[r.id] = `${r.name} (${r.code})`; });
   roleName.value = map;
@@ -93,7 +95,7 @@ async function loadApps() {
 
 watch(selectedAppId, async (appId) => {
   selectedRoleId.value = "";
-  roles.value = appId ? await listAll((q) => rbac.listRoles(appId, q)) : [];
+  roles.value = appId ? await listAll<Role>((q) => rbac.listRoles(appId, q)) : [];
 });
 
 async function assignRole() {
@@ -183,7 +185,7 @@ onMounted(loadUsers);
       </el-select>
       <el-button :disabled="page.offset===0 || loading" @click="prevUsers">上一页</el-button>
       <el-button :disabled="users.length < page.limit || loading" @click="nextUsers">下一页</el-button>
-      <span style="color:#666;">offset {{ page.offset }} / 本页 {{ users.length }} 条</span>
+      <span style="color:#666;">共 {{ page.total }} 条 / 本页 {{ users.length }} 条</span>
     </div>
 
     <el-dialog v-model="createDialog" title="新建用户" width="420px">
@@ -242,7 +244,7 @@ onMounted(loadUsers);
           </el-select>
           <el-button :disabled="assignPage.offset===0 || rolesLoading" @click="prevAssign">上一页</el-button>
           <el-button :disabled="assignments.length < assignPage.limit || rolesLoading" @click="nextAssign">下一页</el-button>
-          <span style="color:#666;">offset {{ assignPage.offset }} / 本页 {{ assignments.length }} 条</span>
+          <span style="color:#666;">共 {{ assignPage.total }} 条 / 本页 {{ assignments.length }} 条</span>
         </div>
       </div>
     </el-drawer>

@@ -58,6 +58,12 @@ func (r *AppCredentialRepository) ListByApplicationID(ctx context.Context, appID
 	return out, err
 }
 
+func (r *AppCredentialRepository) CountByApplicationID(ctx context.Context, appID string) (int64, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Model(&domain.ApplicationCredential{}).Where("application_id = ?", appID).Count(&n).Error
+	return n, err
+}
+
 func (r *AppCredentialRepository) UpdateSecretHash(ctx context.Context, id string, secretHash string, at time.Time) (*domain.ApplicationCredential, error) {
 	res := r.db.WithContext(ctx).Model(&domain.ApplicationCredential{}).
 		Where("id = ? AND status <> ?", id, domain.AppCredentialRevoked).

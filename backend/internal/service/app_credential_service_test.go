@@ -61,6 +61,15 @@ func (r *fakeCredRepo) ListByApplicationID(_ context.Context, appID string, limi
 	}
 	return out, nil
 }
+func (r *fakeCredRepo) CountByApplicationID(_ context.Context, appID string) (int64, error) {
+	var n int64
+	for _, c := range r.byID {
+		if c.ApplicationID == appID {
+			n++
+		}
+	}
+	return n, nil
+}
 func (r *fakeCredRepo) UpdateSecretHash(_ context.Context, id string, secretHash string, at time.Time) (*domain.ApplicationCredential, error) {
 	c, ok := r.byID[id]
 	if !ok || c.Status == domain.AppCredentialRevoked {
@@ -136,9 +145,9 @@ func TestAppCredentialService_CreateListRotate(t *testing.T) {
 		t.Fatalf("secret hash mismatch")
 	}
 
-	list, err := svc.List(context.Background(), "app1", 20, 0)
-	if err != nil || len(list) != 1 {
-		t.Fatalf("list: %v %d", err, len(list))
+	list, total, err := svc.List(context.Background(), "app1", 20, 0)
+	if err != nil || len(list) != 1 || total != 1 {
+		t.Fatalf("list: %v %d %d", err, len(list), total)
 	}
 	if list[0].SecretHash == "" {
 		t.Fatalf("repo stores hash")

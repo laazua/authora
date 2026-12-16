@@ -72,6 +72,19 @@ func (r *UserRepository) List(ctx context.Context, opt domain.ListOptions) ([]do
 	return users, err
 }
 
+func (r *UserRepository) Count(ctx context.Context, opt domain.ListOptions) (int64, error) {
+	var n int64
+	q := r.db.WithContext(ctx).Model(&domain.User{})
+	if opt.Q != "" {
+		p := likePattern(opt.Q)
+		q = q.Where("username ILIKE ? OR display_name ILIKE ?", p, p)
+	}
+	if opt.Status != "" {
+		q = q.Where("status = ?", opt.Status)
+	}
+	return n, q.Count(&n).Error
+}
+
 func (r *UserRepository) UpdateStatus(ctx context.Context, userID string, status domain.UserStatus, at time.Time) (*domain.User, error) {
 	tx := r.db.WithContext(ctx).Model(&domain.User{}).Where("id = ?", userID).Updates(map[string]any{"status": status, "updated_at": at})
 	if tx.Error != nil {

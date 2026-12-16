@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import type { ApiEnvelope, AuditEvent } from "./types";
+import type { ApiEnvelope, AuditEvent, PageResult } from "./types";
 
 export type AuditQuery = {
   action?: string;
@@ -12,7 +12,7 @@ export type AuditQuery = {
   offset?: number;
 };
 
-export async function listAuditEvents(q: AuditQuery = {}): Promise<AuditEvent[]> {
+export async function listAuditEvents(q: AuditQuery = {}): Promise<PageResult<AuditEvent>> {
   const { data } = await apiClient.get<ApiEnvelope<AuditEvent[]>>("/audit-events", { params: q });
-  return data.data ?? [];
+  return { items: data.data ?? [], total: data.meta?.total ?? 0 };
 }

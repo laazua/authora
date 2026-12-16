@@ -212,6 +212,19 @@ func (r *RBACRepository) ListApplications(ctx context.Context, opt domain.ListOp
 	err := q.Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
 	return v, err
 }
+
+func (r *RBACRepository) CountApplications(ctx context.Context, opt domain.ListOptions) (int64, error) {
+	var n int64
+	q := r.db.WithContext(ctx).Model(&domain.Application{})
+	if opt.Q != "" {
+		p := likePattern(opt.Q)
+		q = q.Where("code ILIKE ? OR name ILIKE ?", p, p)
+	}
+	if opt.Status != "" {
+		q = q.Where("status = ?", opt.Status)
+	}
+	return n, q.Count(&n).Error
+}
 func (r *RBACRepository) UpdateApplicationName(ctx context.Context, id, name string, at time.Time) (*domain.Application, error) {
 	tx := r.db.WithContext(ctx).Model(&domain.Application{}).Where("id = ?", id).Updates(map[string]any{"name": name, "updated_at": at})
 	if tx.Error != nil {
@@ -237,6 +250,12 @@ func (r *RBACRepository) ListResources(ctx context.Context, appID string, opt do
 	var v []domain.Resource
 	err := r.db.WithContext(ctx).Where("application_id = ?", appID).Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
 	return v, err
+}
+
+func (r *RBACRepository) CountResources(ctx context.Context, appID string, opt domain.ListOptions) (int64, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Model(&domain.Resource{}).Where("application_id = ?", appID).Count(&n).Error
+	return n, err
 }
 func (r *RBACRepository) UpdateResourceName(ctx context.Context, id, name string, at time.Time) (*domain.Resource, error) {
 	tx := r.db.WithContext(ctx).Model(&domain.Resource{}).Where("id = ?", id).Updates(map[string]any{"name": name, "updated_at": at})
@@ -264,6 +283,12 @@ func (r *RBACRepository) ListActions(ctx context.Context, opt domain.ListOptions
 	err := r.db.WithContext(ctx).Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
 	return v, err
 }
+
+func (r *RBACRepository) CountActions(ctx context.Context, opt domain.ListOptions) (int64, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Model(&domain.Action{}).Count(&n).Error
+	return n, err
+}
 func (r *RBACRepository) UpdateActionName(ctx context.Context, id, name string, at time.Time) (*domain.Action, error) {
 	tx := r.db.WithContext(ctx).Model(&domain.Action{}).Where("id = ?", id).Updates(map[string]any{"name": name, "updated_at": at})
 	if tx.Error != nil {
@@ -290,6 +315,12 @@ func (r *RBACRepository) ListPermissions(ctx context.Context, appID string, opt 
 	err := r.db.WithContext(ctx).Where("application_id = ?", appID).Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
 	return v, err
 }
+
+func (r *RBACRepository) CountPermissions(ctx context.Context, appID string, opt domain.ListOptions) (int64, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Model(&domain.Permission{}).Where("application_id = ?", appID).Count(&n).Error
+	return n, err
+}
 func (r *RBACRepository) DeletePermission(ctx context.Context, id string) error {
 	var count int64
 	if err := r.db.WithContext(ctx).Table("role_permissions").Where("permission_id = ?", id).Count(&count).Error; err != nil {
@@ -312,6 +343,12 @@ func (r *RBACRepository) ListRoles(ctx context.Context, appID string, opt domain
 	var v []domain.Role
 	err := r.db.WithContext(ctx).Where("application_id = ?", appID).Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
 	return v, err
+}
+
+func (r *RBACRepository) CountRoles(ctx context.Context, appID string, opt domain.ListOptions) (int64, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Model(&domain.Role{}).Where("application_id = ?", appID).Count(&n).Error
+	return n, err
 }
 func (r *RBACRepository) UpdateRoleName(ctx context.Context, id, name string, at time.Time) (*domain.Role, error) {
 	tx := r.db.WithContext(ctx).Model(&domain.Role{}).Where("id = ?", id).Updates(map[string]any{"name": name, "updated_at": at})
@@ -339,6 +376,12 @@ func (r *RBACRepository) ListRolePermissions(ctx context.Context, roleID string,
 	err := r.db.WithContext(ctx).Where("role_id = ?", roleID).Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
 	return v, err
 }
+
+func (r *RBACRepository) CountRolePermissions(ctx context.Context, roleID string) (int64, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Model(&domain.RolePermission{}).Where("role_id = ?", roleID).Count(&n).Error
+	return n, err
+}
 func (r *RBACRepository) RevokeRolePermission(ctx context.Context, roleID, permissionID string) error {
 	// idempotent: missing is success
 	return r.db.WithContext(ctx).Where("role_id = ? AND permission_id = ?", roleID, permissionID).Delete(&domain.RolePermission{}).Error
@@ -348,6 +391,12 @@ func (r *RBACRepository) ListUserRoleAssignments(ctx context.Context, userID str
 	var v []domain.UserRoleAssignment
 	err := r.db.WithContext(ctx).Where("user_id = ?", userID).Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
 	return v, err
+}
+
+func (r *RBACRepository) CountUserRoleAssignments(ctx context.Context, userID string) (int64, error) {
+	var n int64
+	err := r.db.WithContext(ctx).Model(&domain.UserRoleAssignment{}).Where("user_id = ?", userID).Count(&n).Error
+	return n, err
 }
 func (r *RBACRepository) RevokeUserRole(ctx context.Context, userID, roleID string) error {
 	// idempotent: missing is success

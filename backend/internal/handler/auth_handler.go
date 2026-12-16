@@ -242,6 +242,10 @@ func writeOK(c *gin.Context, data any) {
 	c.JSON(http.StatusOK, gin.H{"code": "OK", "message": "success", "data": data})
 }
 
+func writeOKWithMeta(c *gin.Context, data any, meta any) {
+	c.JSON(http.StatusOK, gin.H{"code": "OK", "message": "success", "data": data, "meta": meta})
+}
+
 func writeError(c *gin.Context, status int, code, message string) {
 	c.JSON(status, gin.H{"code": code, "message": message})
 }
