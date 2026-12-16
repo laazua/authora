@@ -3,14 +3,22 @@ package config
 import (
 	"fmt"
 	"os"
+	"strconv"
 )
 
 // Config holds application runtime configuration.
 type Config struct {
-	Env   string
-	Port  string
-	DB    DBConfig
-	Redis RedisConfig
+	Env       string
+	Port      string
+	DB        DBConfig
+	Redis     RedisConfig
+	RateLimit RateLimitConfig
+}
+
+type RateLimitConfig struct {
+	LoginPerMin      int
+	RefreshPerMin    int
+	IntrospectPerMin int
 }
 
 type DBConfig struct {
@@ -53,6 +61,11 @@ func Load() (Config, error) {
 			Password: os.Getenv("REDIS_PASSWORD"),
 			DB:       0,
 		},
+		RateLimit: RateLimitConfig{
+			LoginPerMin:      getEnvInt("RATE_LIMIT_LOGIN_PER_MIN", 10),
+			RefreshPerMin:    getEnvInt("RATE_LIMIT_REFRESH_PER_MIN", 30),
+			IntrospectPerMin: getEnvInt("RATE_LIMIT_INTROSPECT_PER_MIN", 60),
+		},
 	}
 
 	if cfg.DB.Password == "" {
@@ -66,4 +79,16 @@ func getEnv(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func getEnvInt(key string, fallback int) int {
+	v := os.Getenv(key)
+	if v == "" {
+		return fallback
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n <= 0 {
+		return fallback
+	}
+	return n
 }

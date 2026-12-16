@@ -56,7 +56,7 @@ The system SHALL record audit events for service credential creation, rotation, 
 - **THEN** the system records an audit event containing actor, action, target, outcome, and time without recording secrets
 
 ### Requirement: Introspection endpoint is rate limited
-The system SHALL rate limit token introspection requests to reduce credential brute force and abuse.
+The system SHALL rate limit token introspection requests to reduce credential brute force and abuse. The limit SHALL be configurable by operators with a safe default.
 
 #### Scenario: Request within limit
 - **WHEN** a client calls the introspection endpoint within the configured rate limit
@@ -65,3 +65,7 @@ The system SHALL rate limit token introspection requests to reduce credential br
 #### Scenario: Request over limit
 - **WHEN** a client exceeds the configured introspection rate limit
 - **THEN** the system rejects the request with a too-many-requests error without processing introspection
+
+#### Scenario: Default limit applies
+- **WHEN** no introspection rate limit is configured
+- **THEN** the system applies the default limit of 60 requests per minute per IP
