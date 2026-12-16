@@ -168,6 +168,10 @@ The system SHALL provide pagination controls for main admin list views.
 - **WHEN** an authorized administrator navigates application resources, roles, or permissions tables
 - **THEN** the system displays the requested page of items
 
+#### Scenario: Paginate actions list
+- **WHEN** an authorized administrator navigates the actions list pages
+- **THEN** the system displays the requested page of actions
+
 ### Requirement: Admin selectors use complete reference data
 The system SHALL load complete reference data for admin selectors and label mappings instead of a fixed truncated request.
 
