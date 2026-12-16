@@ -45,27 +45,30 @@ onMounted(load);
 
 <template>
   <div>
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-      <h2 style="margin:0;">我的会话</h2>
+    <div class="page-header">
+      <div>
+        <h2>我的会话</h2>
+        <p class="page-desc">查看并管理当前账号的登录会话</p>
+      </div>
       <div style="display:flex; gap:8px;">
         <el-button @click="load">刷新</el-button>
-        <el-button type="warning" @click="revokeOthers">踢掉其他会话</el-button>
+        <el-button type="warning" plain @click="revokeOthers">踢掉其他会话</el-button>
       </div>
     </div>
 
-    <el-table :data="rows" v-loading="loading" border size="small">
-      <el-table-column prop="id" label="会话ID" min-width="260" />
-      <el-table-column label="当前" width="80">
+    <el-table :data="rows" v-loading="loading" stripe>
+      <el-table-column prop="id" label="会话ID" min-width="260" show-overflow-tooltip />
+      <el-table-column label="当前" width="90">
         <template #default="{ row }">
           <el-tag v-if="row.is_current" type="success" size="small">当前</el-tag>
-          <span v-else>-</span>
+          <span v-else style="color:#909399;">-</span>
         </template>
       </el-table-column>
       <el-table-column prop="created_at" label="创建时间" min-width="180" />
       <el-table-column prop="last_used_at" label="最近使用" min-width="180" />
       <el-table-column label="操作" width="120">
         <template #default="{ row }">
-          <el-button size="small" type="danger" @click="revokeOne(row)">下线</el-button>
+          <el-button size="small" type="danger" plain @click="revokeOne(row)">下线</el-button>
         </template>
       </el-table-column>
     </el-table>

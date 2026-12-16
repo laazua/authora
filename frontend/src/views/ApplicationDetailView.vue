@@ -187,10 +187,10 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
     <el-tabs v-model="tab">
       <el-tab-pane label="资源" name="resources">
         <div style="margin-bottom:8px;"><el-button type="primary" @click="openResCreate">新建资源</el-button></div>
-        <el-table :data="resources" border size="small">
+        <el-table :data="resources" stripe size="small">
           <el-table-column prop="code" label="code" />
           <el-table-column prop="name" label="名称" />
-          <el-table-column prop="status" label="状态" width="100" />
+          <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="row.status==='active'?'success':'info'" size="small">{{ row.status==='active'?'启用':'禁用' }}</el-tag></template></el-table-column>
           <el-table-column label="操作" width="220">
             <template #default="{ row }">
               <el-button size="small" @click="openResEdit(row)">编辑</el-button>
@@ -200,23 +200,23 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
             </template>
           </el-table-column>
         </el-table>
-        <div style="display:flex; align-items:center; gap:8px; margin-top:12px;">
+        <div class="pager">
           <span>每页</span>
           <el-select v-model="resPage.limit" style="width:90px" @change="onResLimitChange">
             <el-option :value="20" label="20" /><el-option :value="50" label="50" /><el-option :value="100" label="100" />
           </el-select>
           <el-button :disabled="resPage.offset===0" @click="prevRes">上一页</el-button>
           <el-button :disabled="resources.length < resPage.limit" @click="nextRes">下一页</el-button>
-          <span style="color:#666;">共 {{ resPage.total }} 条 / 本页 {{ resources.length }} 条</span>
+          <span class="total">共 {{ resPage.total }} 条 / 本页 {{ resources.length }} 条</span>
         </div>
       </el-tab-pane>
 
       <el-tab-pane label="角色" name="roles">
         <div style="margin-bottom:8px;"><el-button type="primary" @click="openRoleCreate">新建角色</el-button></div>
-        <el-table :data="roles" border size="small">
+        <el-table :data="roles" stripe size="small">
           <el-table-column prop="code" label="code" />
           <el-table-column prop="name" label="名称" />
-          <el-table-column prop="status" label="状态" width="100" />
+          <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="row.status==='active'?'success':'info'" size="small">{{ row.status==='active'?'启用':'禁用' }}</el-tag></template></el-table-column>
           <el-table-column label="操作" width="300">
             <template #default="{ row }">
               <el-button size="small" @click="openBindings(row)">权限绑定</el-button>
@@ -227,14 +227,14 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
             </template>
           </el-table-column>
         </el-table>
-        <div style="display:flex; align-items:center; gap:8px; margin-top:12px;">
+        <div class="pager">
           <span>每页</span>
           <el-select v-model="rolePage.limit" style="width:90px" @change="onRoleLimitChange">
             <el-option :value="20" label="20" /><el-option :value="50" label="50" /><el-option :value="100" label="100" />
           </el-select>
           <el-button :disabled="rolePage.offset===0" @click="prevRole">上一页</el-button>
           <el-button :disabled="roles.length < rolePage.limit" @click="nextRole">下一页</el-button>
-          <span style="color:#666;">共 {{ rolePage.total }} 条 / 本页 {{ roles.length }} 条</span>
+          <span class="total">共 {{ rolePage.total }} 条 / 本页 {{ roles.length }} 条</span>
         </div>
       </el-tab-pane>
 
@@ -248,7 +248,7 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
           </el-select>
           <el-button type="primary" @click="createPerm">创建权限</el-button>
         </div>
-        <el-table :data="permissions" border size="small">
+        <el-table :data="permissions" stripe size="small">
           <el-table-column label="权限">
             <template #default="{ row }">{{ permLabel(row) }}</template>
           </el-table-column>
@@ -260,14 +260,14 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
             </template>
           </el-table-column>
         </el-table>
-        <div style="display:flex; align-items:center; gap:8px; margin-top:12px;">
+        <div class="pager">
           <span>每页</span>
           <el-select v-model="permPage.limit" style="width:90px" @change="onPermLimitChange">
             <el-option :value="20" label="20" /><el-option :value="50" label="50" /><el-option :value="100" label="100" />
           </el-select>
           <el-button :disabled="permPage.offset===0" @click="prevPerm">上一页</el-button>
           <el-button :disabled="permissions.length < permPage.limit" @click="nextPerm">下一页</el-button>
-          <span style="color:#666;">共 {{ permPage.total }} 条 / 本页 {{ permissions.length }} 条</span>
+          <span class="total">共 {{ permPage.total }} 条 / 本页 {{ permissions.length }} 条</span>
         </div>
       </el-tab-pane>
 
@@ -283,7 +283,7 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
           </el-table-column>
           <el-table-column prop="description" label="描述" min-width="180" />
           <el-table-column prop="client_id" label="client_id" min-width="220" />
-          <el-table-column prop="status" label="状态" width="100" />
+          <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="row.status==='active'?'success':'info'" size="small">{{ row.status==='active'?'启用':'禁用' }}</el-tag></template></el-table-column>
           <el-table-column label="最近使用" min-width="180">
             <template #default="{ row }">{{ row.last_used_at || '-' }}</template>
           </el-table-column>
@@ -296,7 +296,7 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
             </template>
           </el-table-column>
         </el-table>
-        <div style="display:flex; align-items:center; gap:8px; margin-top:12px;">
+        <div class="pager">
           <span>每页</span>
           <el-select v-model="credPage.limit" style="width:90px" @change="onCredLimitChange">
             <el-option :value="20" label="20" />
@@ -305,7 +305,7 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
           </el-select>
           <el-button :disabled="credPage.offset===0" @click="prevCreds">上一页</el-button>
           <el-button :disabled="credentials.length < credPage.limit" @click="nextCreds">下一页</el-button>
-          <span style="color:#666;">共 {{ credPage.total }} 条 / 本页 {{ credentials.length }} 条</span>
+          <span class="total">共 {{ credPage.total }} 条 / 本页 {{ credentials.length }} 条</span>
         </div>
       </el-tab-pane>
     </el-tabs>
@@ -339,7 +339,7 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
         </el-select>
         <el-button type="primary" :disabled="!bindPermId" @click="bindPerm">绑定</el-button>
       </div>
-      <el-table :data="rolePerms" border size="small">
+      <el-table :data="rolePerms" stripe size="small">
         <el-table-column label="权限">
           <template #default="{ row }">{{ permLabelById(row.permission_id) }}</template>
         </el-table-column>
@@ -350,7 +350,7 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
           </template>
         </el-table-column>
       </el-table>
-      <div style="display:flex; align-items:center; gap:8px; margin-top:12px;">
+      <div class="pager">
         <span>每页</span>
         <el-select v-model="bindPage.limit" style="width:90px" @change="onBindLimitChange">
           <el-option :value="20" label="20" />
@@ -359,7 +359,7 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
         </el-select>
         <el-button :disabled="bindPage.offset===0" @click="prevBind">上一页</el-button>
         <el-button :disabled="rolePerms.length < bindPage.limit" @click="nextBind">下一页</el-button>
-        <span style="color:#666;">共 {{ bindPage.total }} 条 / 本页 {{ rolePerms.length }} 条</span>
+        <span class="total">共 {{ bindPage.total }} 条 / 本页 {{ rolePerms.length }} 条</span>
       </div>
     </el-drawer>
 
