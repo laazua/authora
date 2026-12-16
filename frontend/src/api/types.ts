@@ -89,3 +89,18 @@ export type AuditEvent = {
   detail: string;
   occurred_at: string;
 };
+
+export type AppCredential = {
+  id: string;
+  application_id: string;
+  client_id: string;
+  status: "active" | "disabled" | "revoked";
+  created_at: string;
+  updated_at: string;
+  revoked_at?: string | null;
+};
+
+export type AppCredentialWithSecret = {
+  credential: AppCredential;
+  client_secret: string;
+};

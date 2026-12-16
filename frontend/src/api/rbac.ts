@@ -1,6 +1,6 @@
 import { apiClient } from "./client";
 import type {
-  Action, ApiEnvelope, Application, PageQuery, Permission, Resource, Role, RolePermission,
+  Action, ApiEnvelope, AppCredential, AppCredentialWithSecret, Application, PageQuery, Permission, Resource, Role, RolePermission,
 } from "./types";
 
 export async function listApplications(q: PageQuery = {}): Promise<Application[]> {
@@ -113,4 +113,25 @@ export async function bindRolePermission(roleId: string, permissionId: string): 
 }
 export async function revokeRolePermission(roleId: string, permissionId: string): Promise<void> {
   await apiClient.delete(`/roles/${roleId}/permissions/${permissionId}`);
+}
+
+export async function listAppCredentials(appId: string): Promise<AppCredential[]> {
+  const { data } = await apiClient.get<ApiEnvelope<AppCredential[]>>(`/applications/${appId}/credentials`);
+  return data.data ?? [];
+}
+export async function createAppCredential(appId: string): Promise<AppCredentialWithSecret> {
+  const { data } = await apiClient.post<ApiEnvelope<AppCredentialWithSecret>>(`/applications/${appId}/credentials`, {});
+  return data.data;
+}
+export async function disableAppCredential(appId: string, credId: string): Promise<AppCredential> {
+  const { data } = await apiClient.post<ApiEnvelope<AppCredential>>(`/applications/${appId}/credentials/${credId}/disable`);
+  return data.data;
+}
+export async function revokeAppCredential(appId: string, credId: string): Promise<AppCredential> {
+  const { data } = await apiClient.post<ApiEnvelope<AppCredential>>(`/applications/${appId}/credentials/${credId}/revoke`);
+  return data.data;
+}
+export async function rotateAppCredential(appId: string, credId: string): Promise<AppCredentialWithSecret> {
+  const { data } = await apiClient.post<ApiEnvelope<AppCredentialWithSecret>>(`/applications/${appId}/credentials/${credId}/rotate`);
+  return data.data;
 }
