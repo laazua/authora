@@ -36,6 +36,7 @@ type credentialMeta struct {
 	CreatedAt     string  `json:"created_at"`
 	UpdatedAt     string  `json:"updated_at"`
 	RevokedAt     *string `json:"revoked_at,omitempty"`
+	LastUsedAt    *string `json:"last_used_at,omitempty"`
 }
 
 func toCredentialMeta(c *domain.ApplicationCredential) credentialMeta {
@@ -44,7 +45,12 @@ func toCredentialMeta(c *domain.ApplicationCredential) credentialMeta {
 		s := c.RevokedAt.UTC().Format(timeRFC3339)
 		revoked = &s
 	}
-	return credentialMeta{ID: c.ID, ApplicationID: c.ApplicationID, ClientID: c.ClientID, Name: c.Name, Description: c.Description, Status: string(c.Status), CreatedAt: c.CreatedAt.UTC().Format(timeRFC3339), UpdatedAt: c.UpdatedAt.UTC().Format(timeRFC3339), RevokedAt: revoked}
+	var lastUsed *string
+	if c.LastUsedAt != nil {
+		s := c.LastUsedAt.UTC().Format(timeRFC3339)
+		lastUsed = &s
+	}
+	return credentialMeta{ID: c.ID, ApplicationID: c.ApplicationID, ClientID: c.ClientID, Name: c.Name, Description: c.Description, Status: string(c.Status), CreatedAt: c.CreatedAt.UTC().Format(timeRFC3339), UpdatedAt: c.UpdatedAt.UTC().Format(timeRFC3339), RevokedAt: revoked, LastUsedAt: lastUsed}
 }
 
 const timeRFC3339 = "2006-01-02T15:04:05Z07:00"

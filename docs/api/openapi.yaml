@@ -201,7 +201,7 @@ paths:
 
   /applications/{appId}/credentials:
     get:
-      summary: List application service credentials (requires authora/rbac/manage)
+      summary: List application service credentials (requires authora/rbac/manage; includes last_used_at)
       operationId: listAppCredentials
       security: [{ bearerAuth: [] }]
       parameters: [{ in: path, name: appId, required: true, schema: { type: string } }]

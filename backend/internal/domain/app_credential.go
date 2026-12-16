@@ -24,6 +24,7 @@ type ApplicationCredential struct {
 	CreatedAt     time.Time           `gorm:"not null" json:"created_at"`
 	UpdatedAt     time.Time           `gorm:"not null" json:"updated_at"`
 	RevokedAt     *time.Time          `json:"revoked_at,omitempty"`
+	LastUsedAt    *time.Time          `json:"last_used_at,omitempty"`
 }
 
 func (ApplicationCredential) TableName() string { return "application_credentials" }
@@ -37,4 +38,5 @@ type AppCredentialRepository interface {
 	ListByApplicationID(ctx context.Context, appID string) ([]ApplicationCredential, error)
 	UpdateSecretHash(ctx context.Context, id string, secretHash string, at time.Time) (*ApplicationCredential, error)
 	UpdateStatus(ctx context.Context, id string, status AppCredentialStatus, at time.Time) (*ApplicationCredential, error)
+	TouchLastUsedAt(ctx context.Context, id string, at time.Time) error
 }
