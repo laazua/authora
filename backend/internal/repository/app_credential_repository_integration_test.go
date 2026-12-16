@@ -38,6 +38,10 @@ func TestAppCredentialRepository_Integration(t *testing.T) {
 	if err != nil || len(list) != 1 {
 		t.Fatalf("list: %v %d", err, len(list))
 	}
+	n, err := credRepo.CountByApplicationID(ctx, app.ID)
+	if err != nil || n != 1 {
+		t.Fatalf("count: %v %d", err, n)
+	}
 
 	// rotate
 	rotated, err := credRepo.UpdateSecretHash(ctx, cred.ID, "hash2", now.Add(time.Minute))

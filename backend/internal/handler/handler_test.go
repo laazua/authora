@@ -6,8 +6,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/authora/backend/internal/domain"
+	"github.com/authora/backend/internal/service"
 	"github.com/gin-gonic/gin"
 )
 
@@ -68,5 +70,74 @@ func TestListAuditEvents_ReturnsMetaTotal(t *testing.T) {
 	}
 	if body.Meta.Total != 7 || len(body.Data) != 1 {
 		t.Fatalf("unexpected: total=%d len=%d", body.Meta.Total, len(body.Data))
+	}
+}
+
+func strPtr(s string) *string { return &s }
+
+type fakeAppLookup struct{ app *domain.Application }
+
+func (f fakeAppLookup) FindApplicationByID(context.Context, string) (*domain.Application, error) {
+	return f.app, nil
+}
+
+type fakeCredRepo struct {
+	items []domain.ApplicationCredential
+}
+
+func (f *fakeCredRepo) Create(context.Context, *domain.ApplicationCredential) error { return nil }
+func (f *fakeCredRepo) FindByID(context.Context, string) (*domain.ApplicationCredential, error) {
+	return nil, domain.ErrNotFound
+}
+func (f *fakeCredRepo) FindByClientID(context.Context, string) (*domain.ApplicationCredential, error) {
+	return nil, domain.ErrNotFound
+}
+func (f *fakeCredRepo) ListByApplicationID(_ context.Context, _ string, limit, offset int) ([]domain.ApplicationCredential, error) {
+	out := f.items
+	if offset > len(out) {
+		out = nil
+	} else {
+		out = out[offset:]
+	}
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+func (f *fakeCredRepo) CountByApplicationID(context.Context, string) (int64, error) {
+	return int64(len(f.items)), nil
+}
+func (f *fakeCredRepo) UpdateSecretHash(context.Context, string, string, time.Time) (*domain.ApplicationCredential, error) {
+	return nil, domain.ErrNotFound
+}
+func (f *fakeCredRepo) UpdateStatus(context.Context, string, domain.AppCredentialStatus, time.Time) (*domain.ApplicationCredential, error) {
+	return nil, domain.ErrNotFound
+}
+func (f *fakeCredRepo) TouchLastUsedAt(context.Context, string, time.Time) error { return nil }
+
+func TestListAppCredentials_ReturnsMetaTotal(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	repo := &fakeCredRepo{items: []domain.ApplicationCredential{{ID: "c1", ApplicationID: "app1", ClientID: "cid1", Name: strPtr("n1"), Status: domain.AppCredentialActive}}}
+	svc := service.NewAppCredentialService(repo, fakeAppLookup{app: &domain.Application{ID: "app1"}}, nil, nil, nil)
+	h := NewAppCredentialHandler(svc)
+	r := gin.New()
+	r.GET("/applications/:appId/credentials", h.List)
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/applications/app1/credentials?limit=20&offset=0", nil)
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
+	}
+	var body struct {
+		Data []map[string]any `json:"data"`
+		Meta struct {
+			Total int64 `json:"total"`
+		} `json:"meta"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if body.Meta.Total != 1 || len(body.Data) != 1 {
+		t.Fatalf("total=%d len=%d", body.Meta.Total, len(body.Data))
 	}
 }
