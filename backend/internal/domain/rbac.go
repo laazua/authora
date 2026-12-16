@@ -99,6 +99,7 @@ type ListOptions struct {
 	Limit  int
 	Offset int
 	Q      string
+	Status string
 }
 
 type PermissionCode struct {

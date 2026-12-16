@@ -8,6 +8,7 @@ const rows = ref<Application[]>([]);
 const loading = ref(false);
 const page = reactive({ limit: 20, offset: 0 });
 const keyword = ref("");
+const statusFilter = ref("");
 const dialog = ref(false);
 const editing = ref<Application | null>(null);
 const form = reactive({ code: "", name: "" });
@@ -42,6 +43,10 @@ onMounted(load);
     </div>
     <div style="display:flex; gap:8px; margin-bottom:12px;">
       <el-input v-model="keyword" placeholder="搜索 code/名称" clearable style="width:260px;" @keyup.enter="search" @clear="search" />
+      <el-select v-model="statusFilter" placeholder="状态" clearable style="width:140px;" @change="search" @clear="search">
+        <el-option label="active" value="active" />
+        <el-option label="disabled" value="disabled" />
+      </el-select>
       <el-button type="primary" @click="search">搜索</el-button>
     </div>
     <el-table :data="rows" v-loading="loading" border>

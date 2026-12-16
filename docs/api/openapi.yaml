@@ -176,6 +176,7 @@ paths:
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: query, name: q, schema: { type: string }, description: Keyword filter (code/name) }
+        - { in: query, name: status, schema: { type: string, enum: [active, disabled] } }
         - { in: query, name: limit, schema: { type: integer, default: 20 } }
         - { in: query, name: offset, schema: { type: integer, default: 0 } }
       responses:
@@ -364,6 +365,7 @@ paths:
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: query, name: q, schema: { type: string }, description: Keyword filter (username/display_name) }
+        - { in: query, name: status, schema: { type: string, enum: [active, disabled] } }
         - { in: query, name: limit, schema: { type: integer, default: 20 } }
         - { in: query, name: offset, schema: { type: integer, default: 0 } }
       responses:

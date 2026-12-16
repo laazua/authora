@@ -8,6 +8,7 @@ export type PageQuery = {
   limit?: number;
   offset?: number;
   q?: string;
+  status?: string;
 };
 
 export type User = {
