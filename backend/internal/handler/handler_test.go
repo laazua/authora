@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -139,5 +140,53 @@ func TestListAppCredentials_ReturnsMetaTotal(t *testing.T) {
 	}
 	if body.Meta.Total != 1 || len(body.Data) != 1 {
 		t.Fatalf("total=%d len=%d", body.Meta.Total, len(body.Data))
+	}
+}
+
+func TestUserHandlers_MissingSubject_Returns401(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	h := NewUserHandler(nil)
+	r := gin.New()
+	r.POST("/users", h.Create)
+	r.POST("/users/:userId/disable", h.Disable)
+	r.POST("/users/:userId/enable", h.Enable)
+	r.POST("/users/:userId/reset-password", h.ResetPassword)
+	for _, tc := range []struct{ method, path string }{
+		{http.MethodPost, "/users"},
+		{http.MethodPost, "/users/u1/disable"},
+		{http.MethodPost, "/users/u1/enable"},
+		{http.MethodPost, "/users/u1/reset-password"},
+	} {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(`{}`))
+		req.Header.Set("Content-Type", "application/json")
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusUnauthorized {
+			t.Fatalf("%s %s status=%d body=%s", tc.method, tc.path, w.Code, w.Body.String())
+		}
+	}
+}
+
+func TestAppCredentialHandlers_MissingSubject_Returns401(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	h := NewAppCredentialHandler(nil)
+	r := gin.New()
+	r.POST("/apps/:appId/credentials", h.Create)
+	r.POST("/apps/:appId/credentials/:credId/disable", h.Disable)
+	r.POST("/apps/:appId/credentials/:credId/revoke", h.Revoke)
+	r.POST("/apps/:appId/credentials/:credId/rotate", h.Rotate)
+	for _, tc := range []struct{ method, path string }{
+		{http.MethodPost, "/apps/a1/credentials"},
+		{http.MethodPost, "/apps/a1/credentials/c1/disable"},
+		{http.MethodPost, "/apps/a1/credentials/c1/revoke"},
+		{http.MethodPost, "/apps/a1/credentials/c1/rotate"},
+	} {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(`{}`))
+		req.Header.Set("Content-Type", "application/json")
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusUnauthorized {
+			t.Fatalf("%s %s status=%d body=%s", tc.method, tc.path, w.Code, w.Body.String())
+		}
 	}
 }
