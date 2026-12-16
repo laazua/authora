@@ -78,3 +78,7 @@ func (r *AppCredentialRepository) UpdateStatus(ctx context.Context, id string, s
 	}
 	return r.FindByID(ctx, id)
 }
+
+func (r *AppCredentialRepository) TouchLastUsedAt(ctx context.Context, id string, at time.Time) error {
+	return r.db.WithContext(ctx).Model(&domain.ApplicationCredential{}).Where("id = ?", id).Update("last_used_at", at).Error
+}

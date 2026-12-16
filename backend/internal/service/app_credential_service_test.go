@@ -80,6 +80,16 @@ func (r *fakeCredRepo) UpdateStatus(_ context.Context, id string, status domain.
 	r.byClientID[c.ClientID] = &cp
 	return &cp, nil
 }
+func (r *fakeCredRepo) TouchLastUsedAt(_ context.Context, id string, at time.Time) error {
+	c, ok := r.byID[id]
+	if !ok {
+		return domain.ErrNotFound
+	}
+	c.LastUsedAt = &at
+	cp := *c
+	r.byClientID[c.ClientID] = &cp
+	return nil
+}
 
 type fakeAppLookup struct{ app *domain.Application }
 
@@ -172,5 +182,27 @@ func TestAppCredentialService_CreateRequiresName(t *testing.T) {
 	_, _, err := svc.Create(context.Background(), domain.Subject{UserID: "u1"}, "app1", "  ", nil)
 	if !errors.Is(err, domain.ErrInvalidArgument) {
 		t.Fatalf("expected invalid argument, got %v", err)
+	}
+}
+
+func TestAppCredentialService_AuthenticateClient_TouchesLastUsed(t *testing.T) {
+	repo := newFakeCredRepo()
+	app := &domain.Application{ID: "app1", Code: "demo", Name: "Demo", Status: domain.AppStatusActive}
+	hasher := fakeHasher{}
+	seq := 0
+	svc := NewAppCredentialService(repo, &fakeAppLookup{app: app}, hasher, &fakeAudit{}, func(int) (string, error) { seq++; return "s-" + string(rune('a'+seq-1)), nil })
+	sub := domain.Subject{UserID: "u1"}
+	cred, secret, _ := svc.Create(context.Background(), sub, "app1", "Cred", nil)
+
+	got, err := svc.AuthenticateClient(context.Background(), cred.ClientID, secret)
+	if err != nil {
+		t.Fatalf("auth: %v", err)
+	}
+	if got.LastUsedAt == nil {
+		t.Fatalf("expected last_used_at to be set")
+	}
+	stored, _ := repo.FindByID(context.Background(), cred.ID)
+	if stored.LastUsedAt == nil {
+		t.Fatalf("expected stored last_used_at")
 	}
 }

@@ -15,7 +15,7 @@ The system SHALL allow an authorized administrator to create, list, disable, rev
 
 #### Scenario: List service credentials
 - **WHEN** an authorized administrator lists service credentials for an application
-- **THEN** the system returns credential metadata including name and description without secret values
+- **THEN** the system returns credential metadata including name, description, and last-used time without secret values
 
 #### Scenario: Rotate service credential
 - **WHEN** an authorized administrator rotates a service credential
@@ -69,3 +69,10 @@ The system SHALL rate limit token introspection requests to reduce credential br
 #### Scenario: Default limit applies
 - **WHEN** no introspection rate limit is configured
 - **THEN** the system applies the default limit of 60 requests per minute per IP
+
+### Requirement: Service credential usage is observable
+The system SHALL record the last successful authentication time for a service credential.
+
+#### Scenario: Successful authentication updates last-used time
+- **WHEN** a service credential authenticates successfully
+- **THEN** the system records the credential's last-used time

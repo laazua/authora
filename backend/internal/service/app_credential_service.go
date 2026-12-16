@@ -140,6 +140,11 @@ func (s *AppCredentialService) AuthenticateClient(ctx context.Context, clientID,
 		_ = s.audit.Record(ctx, domain.AuditEvent{Action: domain.AuditAction("app_credential.auth"), Outcome: domain.AuditOutcomeFailure, Detail: cred.ClientID, OccurredAt: s.now()})
 		return nil, domain.ErrUnauthenticated
 	}
+	now := s.now()
+	if err := s.repo.TouchLastUsedAt(ctx, cred.ID, now); err != nil {
+		return nil, err
+	}
+	cred.LastUsedAt = &now
 	return cred, nil
 }
 

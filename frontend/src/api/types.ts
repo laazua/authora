@@ -100,6 +100,7 @@ export type AppCredential = {
   created_at: string;
   updated_at: string;
   revoked_at?: string | null;
+  last_used_at?: string | null;
 };
 
 export type AppCredentialWithSecret = {

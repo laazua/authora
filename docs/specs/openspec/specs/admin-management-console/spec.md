@@ -131,7 +131,7 @@ The system SHALL provide a service credential management tab in application deta
 
 #### Scenario: List credentials without secret
 - **WHEN** an authorized administrator views the credential list
-- **THEN** the system displays credential metadata including name and description without any secret value
+- **THEN** the system displays credential metadata including name, description, and last-used time without any secret value
 
 #### Scenario: Disable or revoke credential
 - **WHEN** an authorized administrator disables or revokes a credential

@@ -217,6 +217,9 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
           <el-table-column prop="description" label="描述" min-width="180" />
           <el-table-column prop="client_id" label="client_id" min-width="220" />
           <el-table-column prop="status" label="状态" width="100" />
+          <el-table-column label="最近使用" min-width="180">
+            <template #default="{ row }">{{ row.last_used_at || '-' }}</template>
+          </el-table-column>
           <el-table-column prop="created_at" label="创建时间" min-width="180" />
           <el-table-column label="操作" width="260">
             <template #default="{ row }">
