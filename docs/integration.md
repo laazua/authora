@@ -98,8 +98,8 @@ Authorization: Bearer <access_token>
 ## 服务凭证管理（管理员）
 
 管理端点（需 `authora/rbac/manage`）：
-- `POST /api/v1/applications/{appId}/credentials`：创建凭证，响应**仅一次**返回 `client_secret`。
-- `GET /api/v1/applications/{appId}/credentials`：列出凭证元数据（不含 secret）。
+- `POST /api/v1/applications/{appId}/credentials`：创建凭证（请求 `{name, description?}`，`name` 必填），响应**仅一次**返回 `client_secret`。
+- `GET /api/v1/applications/{appId}/credentials`：列出凭证元数据（含 name/description，不含 secret）。
 - `POST /api/v1/applications/{appId}/credentials/{credId}/disable`：禁用。
 - `POST /api/v1/applications/{appId}/credentials/{credId}/revoke`：吊销。
 - `POST /api/v1/applications/{appId}/credentials/{credId}/rotate`：轮换并**仅一次**返回新 `client_secret`，旧 secret 立即失效。

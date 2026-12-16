@@ -94,6 +94,8 @@ export type AppCredential = {
   id: string;
   application_id: string;
   client_id: string;
+  name?: string | null;
+  description?: string | null;
   status: "active" | "disabled" | "revoked";
   created_at: string;
   updated_at: string;

@@ -17,6 +17,8 @@ type ApplicationCredential struct {
 	ID            string              `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	ApplicationID string              `gorm:"type:uuid;not null;index" json:"application_id"`
 	ClientID      string              `gorm:"type:varchar(64);not null;uniqueIndex" json:"client_id"`
+	Name          *string             `gorm:"type:varchar(128)" json:"name,omitempty"`
+	Description   *string             `gorm:"type:text" json:"description,omitempty"`
 	SecretHash    string              `gorm:"type:text;not null" json:"-"`
 	Status        AppCredentialStatus `gorm:"type:varchar(32);not null" json:"status"`
 	CreatedAt     time.Time           `gorm:"not null" json:"created_at"`

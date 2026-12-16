@@ -122,7 +122,7 @@ The system SHALL provide a read-only audit log view for authorized administrator
 The system SHALL provide a service credential management tab in application detail for authorized administrators.
 
 #### Scenario: Create credential shows one-time secret
-- **WHEN** an authorized administrator creates a service credential
+- **WHEN** an authorized administrator creates a service credential with a name and optional description
 - **THEN** the system shows the `client_id` and one-time `client_secret` with a copy action and a warning that the secret will not be shown again
 
 #### Scenario: Rotate credential shows one-time secret
@@ -131,7 +131,7 @@ The system SHALL provide a service credential management tab in application deta
 
 #### Scenario: List credentials without secret
 - **WHEN** an authorized administrator views the credential list
-- **THEN** the system displays credential metadata without any secret value
+- **THEN** the system displays credential metadata including name and description without any secret value
 
 #### Scenario: Disable or revoke credential
 - **WHEN** an authorized administrator disables or revokes a credential
