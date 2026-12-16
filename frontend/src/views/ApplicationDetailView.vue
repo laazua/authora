@@ -28,10 +28,20 @@ const secretTitle = ref("服务凭证密钥");
 const credDialog = ref(false);
 const credForm = reactive({ name: "", description: "" });
 
+async function listAll<T>(fetch: (q: { limit: number; offset: number }) => Promise<T[]>): Promise<T[]> {
+  const limit = 100; let offset = 0; const out: T[] = [];
+  for (;;) {
+    const batch = await fetch({ limit, offset });
+    out.push(...batch);
+    if (batch.length < limit) return out;
+    offset += limit;
+  }
+}
+
 async function loadApp() { app.value = await rbac.getApplication(appId.value); }
-async function loadResourceOptions() { resourceOptions.value = await rbac.listResources(appId.value, { limit: 100 }); }
-async function loadActionOptions() { actionOptions.value = await rbac.listActions({ limit: 100 }); }
-async function loadPermissionOptions() { permissionOptions.value = await rbac.listPermissions(appId.value, { limit: 100 }); }
+async function loadResourceOptions() { resourceOptions.value = await listAll((q) => rbac.listResources(appId.value, q)); }
+async function loadActionOptions() { actionOptions.value = await listAll((q) => rbac.listActions(q)); }
+async function loadPermissionOptions() { permissionOptions.value = await listAll((q) => rbac.listPermissions(appId.value, q)); }
 async function loadResources() { resources.value = await rbac.listResources(appId.value, { limit: resPage.limit, offset: resPage.offset }); }
 async function loadRoles() { roles.value = await rbac.listRoles(appId.value, { limit: rolePage.limit, offset: rolePage.offset }); }
 async function loadPermissions() { permissions.value = await rbac.listPermissions(appId.value, { limit: permPage.limit, offset: permPage.offset }); }
@@ -229,10 +239,10 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
 
       <el-tab-pane label="权限" name="permissions">
         <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
-          <el-select v-model="permForm.resource_id" placeholder="资源" style="width:200px;">
+          <el-select v-model="permForm.resource_id" placeholder="资源" style="width:200px;" filterable>
             <el-option v-for="r in resourceOptions" :key="r.id" :label="`${r.name} (${r.code})`" :value="r.id" />
           </el-select>
-          <el-select v-model="permForm.action_id" placeholder="动作" style="width:200px;">
+          <el-select v-model="permForm.action_id" placeholder="动作" style="width:200px;" filterable>
             <el-option v-for="a in actionOptions" :key="a.id" :label="`${a.name} (${a.code})`" :value="a.id" />
           </el-select>
           <el-button type="primary" @click="createPerm">创建权限</el-button>
@@ -323,7 +333,7 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
 
     <el-drawer v-model="bindDrawer" :title="bindRole ? `角色权限 - ${bindRole.name}` : '角色权限'" size="560px">
       <div style="display:flex; gap:8px; margin-bottom:12px;">
-        <el-select v-model="bindPermId" placeholder="选择权限" style="flex:1;">
+        <el-select v-model="bindPermId" placeholder="选择权限" style="flex:1;" filterable>
           <el-option v-for="p in permissionOptions" :key="p.id" :label="permLabel(p)" :value="p.id" />
         </el-select>
         <el-button type="primary" :disabled="!bindPermId" @click="bindPerm">绑定</el-button>

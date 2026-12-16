@@ -69,10 +69,20 @@ function prevAssign() { assignPage.offset = Math.max(0, assignPage.offset - assi
 function nextAssign() { assignPage.offset = assignPage.offset + assignPage.limit; void loadAssignments(); }
 function onAssignLimitChange() { assignPage.offset = 0; void loadAssignments(); }
 
+async function listAll<T>(fetch: (q: { limit: number; offset: number }) => Promise<T[]>): Promise<T[]> {
+  const limit = 100; let offset = 0; const out: T[] = [];
+  for (;;) {
+    const batch = await fetch({ limit, offset });
+    out.push(...batch);
+    if (batch.length < limit) return out;
+    offset += limit;
+  }
+}
+
 async function loadApps() {
   if (apps.value.length) return;
-  apps.value = await rbac.listApplications({ limit: 100 });
-  const entries = await Promise.all(apps.value.map((a) => rbac.listRoles(a.id, { limit: 100 })));
+  apps.value = await listAll((q) => rbac.listApplications(q));
+  const entries = await Promise.all(apps.value.map((a) => listAll((q) => rbac.listRoles(a.id, q))));
   const map: Record<string, string> = {};
   entries.flat().forEach((r) => { map[r.id] = `${r.name} (${r.code})`; });
   roleName.value = map;
@@ -80,7 +90,7 @@ async function loadApps() {
 
 watch(selectedAppId, async (appId) => {
   selectedRoleId.value = "";
-  roles.value = appId ? await rbac.listRoles(appId, { limit: 100 }) : [];
+  roles.value = appId ? await listAll((q) => rbac.listRoles(appId, q)) : [];
 });
 
 async function assignRole() {
@@ -191,10 +201,10 @@ onMounted(loadUsers);
         <p>状态：{{ current.status }}</p>
         <h4>分配角色</h4>
         <div style="display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
-          <el-select v-model="selectedAppId" placeholder="选择应用" style="width:180px;">
+          <el-select v-model="selectedAppId" placeholder="选择应用" style="width:180px;" filterable>
             <el-option v-for="a in apps" :key="a.id" :label="`${a.name} (${a.code})`" :value="a.id" />
           </el-select>
-          <el-select v-model="selectedRoleId" placeholder="选择角色" style="width:180px;" :disabled="!selectedAppId">
+          <el-select v-model="selectedRoleId" placeholder="选择角色" style="width:180px;" :disabled="!selectedAppId" filterable>
             <el-option v-for="r in roles" :key="r.id" :label="`${r.name} (${r.code})`" :value="r.id" />
           </el-select>
           <el-button type="primary" :disabled="!selectedRoleId" @click="assignRole">分配</el-button>
