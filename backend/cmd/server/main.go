@@ -54,6 +54,7 @@ func main() {
 	sessionRepo := repository.NewSessionRepository(db)
 	auditRepo := repository.NewAuditRepository(db)
 	rbacRepo := repository.NewRBACRepository(db)
+	credRepo := repository.NewAppCredentialRepository(db)
 	hasher := security.NewArgon2Hasher(security.DefaultArgon2Params())
 
 	authSvc := service.NewAuthService(
@@ -71,23 +72,28 @@ func main() {
 	userSvc := service.NewUserService(userRepo, sessionRepo, auditRepo, hasher)
 	userHandler := handler.NewUserHandler(userSvc)
 	auditHandler := handler.NewAuditHandler(auditRepo)
+	credSvc := service.NewAppCredentialService(credRepo, rbacRepo, hasher, auditRepo, security.GenerateOpaqueToken)
+	credHandler := handler.NewAppCredentialHandler(credSvc)
+	introspectionHandler := handler.NewIntrospectionHandler(credSvc, authSvc)
 
 	if cfg.Env == "production" {
 		gin.SetMode(gin.ReleaseMode)
 	}
 
 	router := server.NewRouter(server.Dependencies{
-		DB:           db,
-		Redis:        rdb,
-		AuthHandler:  authHandler,
-		AuthN:        authSvc.AuthenticateAccessToken,
-		UserRepo:     userRepo,
-		LoginLimiter: middleware.RateLimit(10, time.Minute),
-		RefreshLimit: middleware.RateLimit(30, time.Minute),
-		RBACHandler:  rbacHandler,
-		UserHandler:  userHandler,
-		AuditHandler: auditHandler,
-		Authorizer:   rbacSvc.Authorize,
+		DB:                   db,
+		Redis:                rdb,
+		AuthHandler:          authHandler,
+		AuthN:                authSvc.AuthenticateAccessToken,
+		UserRepo:             userRepo,
+		LoginLimiter:         middleware.RateLimit(10, time.Minute),
+		RefreshLimit:         middleware.RateLimit(30, time.Minute),
+		RBACHandler:          rbacHandler,
+		UserHandler:          userHandler,
+		AuditHandler:         auditHandler,
+		AppCredentialHandler: credHandler,
+		IntrospectionHandler: introspectionHandler,
+		Authorizer:           rbacSvc.Authorize,
 	})
 
 	srv := &http.Server{

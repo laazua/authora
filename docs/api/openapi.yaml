@@ -118,6 +118,27 @@ paths:
               schema:
                 $ref: '#/components/schemas/RevokeOthersResponseEnvelope'
         '401': { description: Unauthorized, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+
+  /auth/introspect:
+    post:
+      summary: Introspect user access token (service credential Basic auth)
+      operationId: introspectToken
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IntrospectionRequest'
+      responses:
+        '200':
+          description: Introspection result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntrospectionResponseEnvelope'
+        '400': { description: Invalid request, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { description: Invalid service credential, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
   /authz/check:
     post:
       summary: Check permission for current subject
@@ -176,6 +197,71 @@ paths:
       security: [{ bearerAuth: [] }]
       parameters: [{ in: path, name: appId, required: true, schema: { type: string } }]
       responses: { '200': {description: OK}, '401': {description: Unauthorized}, '403': {description: Forbidden}, '404': {description: Not found} }
+
+  /applications/{appId}/credentials:
+    get:
+      summary: List application service credentials (requires authora/rbac/manage)
+      operationId: listAppCredentials
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: appId, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: OK }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
+        '404': { description: Not found }
+    post:
+      summary: Create application service credential (returns one-time client_secret)
+      operationId: createAppCredential
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: appId, required: true, schema: { type: string } }]
+      responses:
+        '200': { description: Created (one-time secret) }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
+        '404': { description: Not found }
+
+  /applications/{appId}/credentials/{credId}/disable:
+    post:
+      summary: Disable application service credential
+      operationId: disableAppCredential
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: appId, required: true, schema: { type: string } }
+        - { in: path, name: credId, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
+        '404': { description: Not found }
+
+  /applications/{appId}/credentials/{credId}/revoke:
+    post:
+      summary: Revoke application service credential
+      operationId: revokeAppCredential
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: appId, required: true, schema: { type: string } }
+        - { in: path, name: credId, required: true, schema: { type: string } }
+      responses:
+        '200': { description: OK }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
+        '404': { description: Not found }
+
+  /applications/{appId}/credentials/{credId}/rotate:
+    post:
+      summary: Rotate application service credential (returns one-time client_secret)
+      operationId: rotateAppCredential
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: appId, required: true, schema: { type: string } }
+        - { in: path, name: credId, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Rotated (one-time secret) }
+        '400': { description: Invalid state }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
+        '404': { description: Not found }
     patch:
       summary: Update application name
       operationId: updateApplication
@@ -352,6 +438,9 @@ components:
       type: http
       scheme: bearer
       bearerFormat: opaque
+    basicAuth:
+      type: http
+      scheme: basic
   schemas:
     LoginRequest:
       type: object
@@ -497,6 +586,25 @@ components:
           required: [revoked]
           properties:
             revoked: { type: integer }
+    IntrospectionRequest:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string }
+    IntrospectionResponseEnvelope:
+      type: object
+      required: [code, message, data]
+      properties:
+        code: { type: string, example: OK }
+        message: { type: string, example: success }
+        data:
+          type: object
+          required: [active]
+          properties:
+            active: { type: boolean }
+            user_id: { type: string }
+            username: { type: string }
+            session_id: { type: string }
     PermissionCode:
       type: object
       required: [resource_code, action_code]

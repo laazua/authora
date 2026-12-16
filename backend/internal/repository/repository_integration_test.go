@@ -28,7 +28,7 @@ func openTestDB(t *testing.T) *gorm.DB {
 	t.Cleanup(func() { _ = sqlDB.Close() })
 
 	// Clean tables for isolation.
-	if err := db.Exec("TRUNCATE TABLE role_permissions, user_role_assignments, permissions, roles, resources, actions, applications, user_session_tokens, user_sessions, audit_events, users CASCADE").Error; err != nil {
+	if err := db.Exec("TRUNCATE TABLE application_credentials, role_permissions, user_role_assignments, permissions, roles, resources, actions, applications, user_session_tokens, user_sessions, audit_events, users CASCADE").Error; err != nil {
 		t.Fatalf("truncate: %v", err)
 	}
 	return db
