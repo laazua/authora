@@ -285,3 +285,128 @@ func TestRBACRepository_ListApplications_Count_Filter_Integration(t *testing.T) 
 		t.Fatalf("count combined: %v %d", err, n)
 	}
 }
+
+func TestRBACRepository_ListCount_ResourcesActionsPermissionsRoles_Integration(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	r := NewRBACRepository(db)
+	app := &domain.Application{Code: "app1", Name: "App1", Status: domain.AppStatusActive, CreatedAt: now, UpdatedAt: now}
+	if err := r.CreateApplication(ctx, app); err != nil {
+		t.Fatalf("app: %v", err)
+	}
+	res1 := &domain.Resource{ApplicationID: app.ID, Code: "doc", Name: "Doc", Status: domain.ResourceStatusActive, CreatedAt: now, UpdatedAt: now}
+	res2 := &domain.Resource{ApplicationID: app.ID, Code: "user", Name: "User", Status: domain.ResourceStatusActive, CreatedAt: now, UpdatedAt: now}
+	if err := r.CreateResource(ctx, res1); err != nil {
+		t.Fatalf("res1: %v", err)
+	}
+	if err := r.CreateResource(ctx, res2); err != nil {
+		t.Fatalf("res2: %v", err)
+	}
+	act1 := &domain.Action{Code: "read", Name: "Read", Status: domain.ActionStatusActive, CreatedAt: now, UpdatedAt: now}
+	act2 := &domain.Action{Code: "write", Name: "Write", Status: domain.ActionStatusActive, CreatedAt: now, UpdatedAt: now}
+	if err := r.CreateAction(ctx, act1); err != nil {
+		t.Fatalf("act1: %v", err)
+	}
+	if err := r.CreateAction(ctx, act2); err != nil {
+		t.Fatalf("act2: %v", err)
+	}
+	perm1 := &domain.Permission{ApplicationID: app.ID, ResourceID: res1.ID, ActionID: act1.ID, CreatedAt: now}
+	perm2 := &domain.Permission{ApplicationID: app.ID, ResourceID: res2.ID, ActionID: act1.ID, CreatedAt: now}
+	if err := r.CreatePermission(ctx, perm1); err != nil {
+		t.Fatalf("perm1: %v", err)
+	}
+	if err := r.CreatePermission(ctx, perm2); err != nil {
+		t.Fatalf("perm2: %v", err)
+	}
+	role1 := &domain.Role{ApplicationID: app.ID, Code: "admin", Name: "Admin", Status: domain.RoleStatusActive, CreatedAt: now, UpdatedAt: now}
+	role2 := &domain.Role{ApplicationID: app.ID, Code: "viewer", Name: "Viewer", Status: domain.RoleStatusActive, CreatedAt: now, UpdatedAt: now}
+	if err := r.CreateRole(ctx, role1); err != nil {
+		t.Fatalf("role1: %v", err)
+	}
+	if err := r.CreateRole(ctx, role2); err != nil {
+		t.Fatalf("role2: %v", err)
+	}
+
+	if v, err := r.ListResources(ctx, app.ID, domain.ListOptions{Limit: 10, Offset: 0}); err != nil || len(v) != 2 {
+		t.Fatalf("resources: %v %d", err, len(v))
+	}
+	if n, err := r.CountResources(ctx, app.ID, domain.ListOptions{}); err != nil || n != 2 {
+		t.Fatalf("count resources: %v %d", err, n)
+	}
+	if v, err := r.ListActions(ctx, domain.ListOptions{Limit: 10, Offset: 0}); err != nil || len(v) != 2 {
+		t.Fatalf("actions: %v %d", err, len(v))
+	}
+	if n, err := r.CountActions(ctx, domain.ListOptions{}); err != nil || n != 2 {
+		t.Fatalf("count actions: %v %d", err, n)
+	}
+	if v, err := r.ListPermissions(ctx, app.ID, domain.ListOptions{Limit: 10, Offset: 0}); err != nil || len(v) != 2 {
+		t.Fatalf("perms: %v %d", err, len(v))
+	}
+	if n, err := r.CountPermissions(ctx, app.ID, domain.ListOptions{}); err != nil || n != 2 {
+		t.Fatalf("count perms: %v %d", err, n)
+	}
+	if v, err := r.ListRoles(ctx, app.ID, domain.ListOptions{Limit: 10, Offset: 0}); err != nil || len(v) != 2 {
+		t.Fatalf("roles: %v %d", err, len(v))
+	}
+	if n, err := r.CountRoles(ctx, app.ID, domain.ListOptions{}); err != nil || n != 2 {
+		t.Fatalf("count roles: %v %d", err, n)
+	}
+}
+
+func TestRBACRepository_ListCount_RolePermissionsAndUserRoles_Integration(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	r := NewRBACRepository(db)
+	userRepo := NewUserRepository(db)
+
+	app := &domain.Application{Code: "app1", Name: "App1", Status: domain.AppStatusActive, CreatedAt: now, UpdatedAt: now}
+	if err := r.CreateApplication(ctx, app); err != nil {
+		t.Fatalf("app: %v", err)
+	}
+	res := &domain.Resource{ApplicationID: app.ID, Code: "doc", Name: "Doc", Status: domain.ResourceStatusActive, CreatedAt: now, UpdatedAt: now}
+	if err := r.CreateResource(ctx, res); err != nil {
+		t.Fatalf("res: %v", err)
+	}
+	act := &domain.Action{Code: "read", Name: "Read", Status: domain.ActionStatusActive, CreatedAt: now, UpdatedAt: now}
+	if err := r.CreateAction(ctx, act); err != nil {
+		t.Fatalf("act: %v", err)
+	}
+	perm := &domain.Permission{ApplicationID: app.ID, ResourceID: res.ID, ActionID: act.ID, CreatedAt: now}
+	if err := r.CreatePermission(ctx, perm); err != nil {
+		t.Fatalf("perm: %v", err)
+	}
+	role := &domain.Role{ApplicationID: app.ID, Code: "admin", Name: "Admin", Status: domain.RoleStatusActive, CreatedAt: now, UpdatedAt: now}
+	if err := r.CreateRole(ctx, role); err != nil {
+		t.Fatalf("role: %v", err)
+	}
+	if err := r.BindRolePermission(ctx, &domain.RolePermission{RoleID: role.ID, PermissionID: perm.ID, CreatedAt: now}); err != nil {
+		t.Fatalf("bind: %v", err)
+	}
+
+	u := &domain.User{Username: "u1", DisplayName: "U1", PasswordHash: "h", Status: domain.UserStatusActive}
+	if err := userRepo.Create(ctx, u); err != nil {
+		t.Fatalf("user: %v", err)
+	}
+	if err := r.AssignUserRole(ctx, &domain.UserRoleAssignment{UserID: u.ID, RoleID: role.ID, CreatedAt: now}); err != nil {
+		t.Fatalf("assign: %v", err)
+	}
+
+	rps, err := r.ListRolePermissions(ctx, role.ID, domain.ListOptions{Limit: 10, Offset: 0})
+	if err != nil || len(rps) != 1 {
+		t.Fatalf("rps: %v %d", err, len(rps))
+	}
+	n, err := r.CountRolePermissions(ctx, role.ID)
+	if err != nil || n != 1 {
+		t.Fatalf("count rps: %v %d", err, n)
+	}
+	urs, err := r.ListUserRoleAssignments(ctx, u.ID, domain.ListOptions{Limit: 10, Offset: 0})
+	if err != nil || len(urs) != 1 {
+		t.Fatalf("urs: %v %d", err, len(urs))
+	}
+	n, err = r.CountUserRoleAssignments(ctx, u.ID)
+	if err != nil || n != 1 {
+		t.Fatalf("count urs: %v %d", err, n)
+	}
+}
