@@ -23,6 +23,7 @@ type Dependencies struct {
 	RefreshLimit gin.HandlerFunc
 	RBACHandler  *handler.RBACHandler
 	UserHandler  *handler.UserHandler
+	AuditHandler *handler.AuditHandler
 	Authorizer   middleware.Authorizer
 }
 
@@ -130,6 +131,12 @@ func NewRouter(deps Dependencies) *gin.Engine {
 		um.POST("/users/:userId/disable", deps.UserHandler.Disable)
 		um.POST("/users/:userId/enable", deps.UserHandler.Enable)
 		um.POST("/users/:userId/reset-password", deps.UserHandler.ResetPassword)
+	}
+
+	if deps.AuditHandler != nil && deps.Authorizer != nil {
+		audit := v1.Group("")
+		audit.Use(middleware.Authenticate(deps.AuthN), middleware.RequirePermission(deps.Authorizer, "authora", "audit", "read"))
+		audit.GET("/audit-events", deps.AuditHandler.List)
 	}
 
 	return r

@@ -1,0 +1,57 @@
+<script setup lang="ts">
+import { onMounted, reactive, ref } from "vue";
+import * as auditApi from "../api/audit";
+import type { AuditEvent } from "../api/types";
+
+const rows = ref<AuditEvent[]>([]);
+const loading = ref(false);
+const q = reactive({ action: "", outcome: "", subject_user_id: "", target_user_id: "", limit: 20, offset: 0 });
+
+async function load() {
+  loading.value = true;
+  try {
+    const params: Record<string, string | number> = { limit: q.limit, offset: q.offset };
+    if (q.action) params.action = q.action;
+    if (q.outcome) params.outcome = q.outcome;
+    if (q.subject_user_id) params.subject_user_id = q.subject_user_id;
+    if (q.target_user_id) params.target_user_id = q.target_user_id;
+    rows.value = await auditApi.listAuditEvents(params);
+  } finally {
+    loading.value = false;
+  }
+}
+
+function search() { q.offset = 0; void load(); }
+function reset() { q.action = ""; q.outcome = ""; q.subject_user_id = ""; q.target_user_id = ""; q.offset = 0; void load(); }
+
+onMounted(load);
+</script>
+
+<template>
+  <div>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h2 style="margin:0;">审计日志</h2>
+      <el-button @click="load">刷新</el-button>
+    </div>
+
+    <el-form :inline="true" label-width="70px" style="margin-bottom:8px;">
+      <el-form-item label="action"><el-input v-model="q.action" clearable style="width:180px" /></el-form-item>
+      <el-form-item label="outcome"><el-input v-model="q.outcome" clearable style="width:140px" /></el-form-item>
+      <el-form-item label="subject"><el-input v-model="q.subject_user_id" clearable style="width:220px" /></el-form-item>
+      <el-form-item label="target"><el-input v-model="q.target_user_id" clearable style="width:220px" /></el-form-item>
+      <el-form-item>
+        <el-button type="primary" @click="search">查询</el-button>
+        <el-button @click="reset">重置</el-button>
+      </el-form-item>
+    </el-form>
+
+    <el-table :data="rows" v-loading="loading" border size="small">
+      <el-table-column prop="occurred_at" label="时间" min-width="180" />
+      <el-table-column prop="action" label="action" min-width="140" />
+      <el-table-column prop="outcome" label="outcome" width="100" />
+      <el-table-column prop="subject_user_id" label="subject_user_id" min-width="220" />
+      <el-table-column prop="target_user_id" label="target_user_id" min-width="220" />
+      <el-table-column prop="detail" label="detail" min-width="160" />
+    </el-table>
+  </div>
+</template>
