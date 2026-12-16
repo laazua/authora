@@ -41,7 +41,12 @@ func (h *UserHandler) List(c *gin.Context) {
 		offset = 0
 	}
 	q := strings.TrimSpace(c.Query("q"))
-	users, err := h.svc.List(c.Request.Context(), domain.ListOptions{Limit: limit, Offset: offset, Q: q})
+	status := strings.TrimSpace(c.Query("status"))
+	if status != "" && status != string(domain.UserStatusActive) && status != string(domain.UserStatusDisabled) {
+		writeError(c, http.StatusBadRequest, "bad_request", "invalid status")
+		return
+	}
+	users, err := h.svc.List(c.Request.Context(), domain.ListOptions{Limit: limit, Offset: offset, Q: q, Status: status})
 	if err != nil {
 		writeError(c, http.StatusInternalServerError, "internal_error", "internal error")
 		return

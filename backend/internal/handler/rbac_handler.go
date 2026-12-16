@@ -82,7 +82,7 @@ func listOpts(c *gin.Context) domain.ListOptions {
 	if offset < 0 {
 		offset = 0
 	}
-	return domain.ListOptions{Limit: limit, Offset: offset, Q: strings.TrimSpace(c.Query("q"))}
+	return domain.ListOptions{Limit: limit, Offset: offset, Q: strings.TrimSpace(c.Query("q")), Status: strings.TrimSpace(c.Query("status"))}
 }
 
 func bodyCodeName(c *gin.Context) (string, string, bool) {
@@ -127,7 +127,12 @@ func (h *RBACHandler) CreateApplication(c *gin.Context) {
 	writeOK(c, app)
 }
 func (h *RBACHandler) ListApplications(c *gin.Context) {
-	v, err := h.repo.ListApplications(c.Request.Context(), listOpts(c))
+	opt := listOpts(c)
+	if opt.Status != "" && opt.Status != string(domain.AppStatusActive) && opt.Status != string(domain.AppStatusDisabled) {
+		writeError(c, http.StatusBadRequest, "bad_request", "invalid status")
+		return
+	}
+	v, err := h.repo.ListApplications(c.Request.Context(), opt)
 	if err != nil {
 		writeRBACError(c, err)
 		return

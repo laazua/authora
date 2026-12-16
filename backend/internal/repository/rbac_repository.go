@@ -206,6 +206,9 @@ func (r *RBACRepository) ListApplications(ctx context.Context, opt domain.ListOp
 		p := likePattern(opt.Q)
 		q = q.Where("code ILIKE ? OR name ILIKE ?", p, p)
 	}
+	if opt.Status != "" {
+		q = q.Where("status = ?", opt.Status)
+	}
 	err := q.Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
 	return v, err
 }

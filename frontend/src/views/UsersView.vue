@@ -9,6 +9,7 @@ const users = ref<User[]>([]);
 const loading = ref(false);
 const page = reactive({ limit: 20, offset: 0 });
 const keyword = ref("");
+const statusFilter = ref("");
 
 const drawer = ref(false);
 const current = ref<User | null>(null);
@@ -31,7 +32,7 @@ const resetPasswordValue = ref("");
 async function loadUsers() {
   loading.value = true;
   try {
-    users.value = await usersApi.listUsers({ limit: page.limit, offset: page.offset, q: keyword.value.trim() || undefined });
+    users.value = await usersApi.listUsers({ limit: page.limit, offset: page.offset, q: keyword.value.trim() || undefined, status: statusFilter.value || undefined });
   } finally {
     loading.value = false;
   }
@@ -152,6 +153,10 @@ onMounted(loadUsers);
 
     <div style="display:flex; gap:8px; margin-bottom:12px;">
       <el-input v-model="keyword" placeholder="搜索用户名/显示名" clearable style="width:260px;" @keyup.enter="searchUsers" @clear="searchUsers" />
+      <el-select v-model="statusFilter" placeholder="状态" clearable style="width:140px;" @change="searchUsers" @clear="searchUsers">
+        <el-option label="active" value="active" />
+        <el-option label="disabled" value="disabled" />
+      </el-select>
       <el-button type="primary" @click="searchUsers">搜索</el-button>
     </div>
 

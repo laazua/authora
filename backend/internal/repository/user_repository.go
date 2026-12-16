@@ -65,6 +65,9 @@ func (r *UserRepository) List(ctx context.Context, opt domain.ListOptions) ([]do
 		p := likePattern(opt.Q)
 		q = q.Where("username ILIKE ? OR display_name ILIKE ?", p, p)
 	}
+	if opt.Status != "" {
+		q = q.Where("status = ?", opt.Status)
+	}
 	err := q.Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&users).Error
 	return users, err
 }
