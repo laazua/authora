@@ -146,3 +146,45 @@ func TestSessionRepository_Integration(t *testing.T) {
 		t.Fatalf("expected all sessions revoked")
 	}
 }
+
+func TestUserRepository_ListCount_Filter_Integration(t *testing.T) {
+	db := openTestDB(t)
+	repo := NewUserRepository(db)
+	ctx := context.Background()
+	for _, u := range []*domain.User{
+		{Username: "alice", DisplayName: "Alice A", PasswordHash: "h", Status: domain.UserStatusActive},
+		{Username: "bob", DisplayName: "Bob B", PasswordHash: "h", Status: domain.UserStatusDisabled},
+		{Username: "alina", DisplayName: "Alina C", PasswordHash: "h", Status: domain.UserStatusActive},
+	} {
+		if err := repo.Create(ctx, u); err != nil {
+			t.Fatalf("create %s: %v", u.Username, err)
+		}
+	}
+	users, err := repo.List(ctx, domain.ListOptions{Limit: 20, Offset: 0, Q: "ali"})
+	if err != nil {
+		t.Fatalf("list q: %v", err)
+	}
+	if len(users) != 2 {
+		t.Fatalf("expected 2, got %d", len(users))
+	}
+	n, err := repo.Count(ctx, domain.ListOptions{Q: "ali"})
+	if err != nil || n != 2 {
+		t.Fatalf("count q: %v %d", err, n)
+	}
+	activeOnly, err := repo.List(ctx, domain.ListOptions{Limit: 20, Offset: 0, Status: string(domain.UserStatusActive)})
+	if err != nil || len(activeOnly) != 2 {
+		t.Fatalf("list active: %v %d", err, len(activeOnly))
+	}
+	n, err = repo.Count(ctx, domain.ListOptions{Status: string(domain.UserStatusDisabled)})
+	if err != nil || n != 1 {
+		t.Fatalf("count disabled: %v %d", err, n)
+	}
+	users, err = repo.List(ctx, domain.ListOptions{Limit: 20, Offset: 0, Q: "ali", Status: string(domain.UserStatusDisabled)})
+	if err != nil || len(users) != 0 {
+		t.Fatalf("combined: %v %d", err, len(users))
+	}
+	n, err = repo.Count(ctx, domain.ListOptions{Q: "ali", Status: string(domain.UserStatusDisabled)})
+	if err != nil || n != 0 {
+		t.Fatalf("count combined: %v %d", err, n)
+	}
+}

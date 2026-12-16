@@ -245,3 +245,43 @@ func TestRBACRepository_ListEffectivePermissions_Integration(t *testing.T) {
 		t.Fatalf("expected empty after disable: %v %+v", err, got)
 	}
 }
+
+func TestRBACRepository_ListApplications_Count_Filter_Integration(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	r := NewRBACRepository(db)
+	for _, a := range []*domain.Application{
+		{Code: "console", Name: "Admin Console", Status: domain.AppStatusActive, CreatedAt: now, UpdatedAt: now},
+		{Code: "billing", Name: "Billing App", Status: domain.AppStatusDisabled, CreatedAt: now, UpdatedAt: now},
+		{Code: "crm", Name: "CRM Console", Status: domain.AppStatusActive, CreatedAt: now, UpdatedAt: now},
+	} {
+		if err := r.CreateApplication(ctx, a); err != nil {
+			t.Fatalf("create %s: %v", a.Code, err)
+		}
+	}
+	list, err := r.ListApplications(ctx, domain.ListOptions{Limit: 20, Offset: 0, Q: "console"})
+	if err != nil || len(list) != 2 {
+		t.Fatalf("list q: %v %d", err, len(list))
+	}
+	n, err := r.CountApplications(ctx, domain.ListOptions{Q: "console"})
+	if err != nil || n != 2 {
+		t.Fatalf("count q: %v %d", err, n)
+	}
+	list, err = r.ListApplications(ctx, domain.ListOptions{Limit: 20, Offset: 0, Status: string(domain.AppStatusActive)})
+	if err != nil || len(list) != 2 {
+		t.Fatalf("list active: %v %d", err, len(list))
+	}
+	n, err = r.CountApplications(ctx, domain.ListOptions{Status: string(domain.AppStatusDisabled)})
+	if err != nil || n != 1 {
+		t.Fatalf("count disabled: %v %d", err, n)
+	}
+	list, err = r.ListApplications(ctx, domain.ListOptions{Limit: 20, Offset: 0, Q: "console", Status: string(domain.AppStatusDisabled)})
+	if err != nil || len(list) != 0 {
+		t.Fatalf("combined: %v %d", err, len(list))
+	}
+	n, err = r.CountApplications(ctx, domain.ListOptions{Q: "console", Status: string(domain.AppStatusDisabled)})
+	if err != nil || n != 0 {
+		t.Fatalf("count combined: %v %d", err, n)
+	}
+}
