@@ -44,24 +44,24 @@ func (r *fakeCredRepo) FindByClientID(_ context.Context, clientID string) (*doma
 	cp := *c
 	return &cp, nil
 }
-func (r *fakeCredRepo) ListByApplicationID(_ context.Context, appID string, limit, offset int) ([]domain.ApplicationCredential, error) {
+func (r *fakeCredRepo) ListByApplicationID(_ context.Context, appID string, opt domain.ListOptions) ([]domain.ApplicationCredential, error) {
 	var out []domain.ApplicationCredential
 	for _, c := range r.byID {
 		if c.ApplicationID == appID {
 			out = append(out, *c)
 		}
 	}
-	if offset > len(out) {
+	if opt.Offset > len(out) {
 		out = []domain.ApplicationCredential{}
 	} else {
-		out = out[offset:]
+		out = out[opt.Offset:]
 	}
-	if limit > 0 && len(out) > limit {
-		out = out[:limit]
+	if opt.Limit > 0 && len(out) > opt.Limit {
+		out = out[:opt.Limit]
 	}
 	return out, nil
 }
-func (r *fakeCredRepo) CountByApplicationID(_ context.Context, appID string) (int64, error) {
+func (r *fakeCredRepo) CountByApplicationID(_ context.Context, appID string, opt domain.ListOptions) (int64, error) {
 	var n int64
 	for _, c := range r.byID {
 		if c.ApplicationID == appID {
@@ -145,7 +145,7 @@ func TestAppCredentialService_CreateListRotate(t *testing.T) {
 		t.Fatalf("secret hash mismatch")
 	}
 
-	list, total, err := svc.List(context.Background(), "app1", 20, 0)
+	list, total, err := svc.List(context.Background(), "app1", domain.ListOptions{Limit: 20, Offset: 0})
 	if err != nil || len(list) != 1 || total != 1 {
 		t.Fatalf("list: %v %d %d", err, len(list), total)
 	}

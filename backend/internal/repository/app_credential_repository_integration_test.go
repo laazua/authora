@@ -34,13 +34,35 @@ func TestAppCredentialRepository_Integration(t *testing.T) {
 		t.Fatalf("find by client id: %v %+v", err, got)
 	}
 
-	list, err := credRepo.ListByApplicationID(ctx, app.ID, 20, 0)
+	list, err := credRepo.ListByApplicationID(ctx, app.ID, domain.ListOptions{Limit: 20, Offset: 0})
 	if err != nil || len(list) != 1 {
 		t.Fatalf("list: %v %d", err, len(list))
 	}
-	n, err := credRepo.CountByApplicationID(ctx, app.ID)
+	n, err := credRepo.CountByApplicationID(ctx, app.ID, domain.ListOptions{})
 	if err != nil || n != 1 {
 		t.Fatalf("count: %v %d", err, n)
+	}
+
+	name2 := "billing"
+	cred2 := &domain.ApplicationCredential{ApplicationID: app.ID, ClientID: "cid-2", Name: &name2, SecretHash: "hashx", Status: domain.AppCredentialActive, CreatedAt: now, UpdatedAt: now}
+	if err := credRepo.Create(ctx, cred2); err != nil {
+		t.Fatalf("create cred2: %v", err)
+	}
+	list, err = credRepo.ListByApplicationID(ctx, app.ID, domain.ListOptions{Limit: 20, Q: "bill"})
+	if err != nil || len(list) != 1 || list[0].ClientID != "cid-2" {
+		t.Fatalf("filter q: %v %d", err, len(list))
+	}
+	n, err = credRepo.CountByApplicationID(ctx, app.ID, domain.ListOptions{Q: "bill"})
+	if err != nil || n != 1 {
+		t.Fatalf("count q: %v %d", err, n)
+	}
+	list, err = credRepo.ListByApplicationID(ctx, app.ID, domain.ListOptions{Limit: 20, Status: "active"})
+	if err != nil || len(list) != 1 || list[0].ClientID != "cid-2" {
+		t.Fatalf("filter status: %v %d", err, len(list))
+	}
+	n, err = credRepo.CountByApplicationID(ctx, app.ID, domain.ListOptions{Status: "active"})
+	if err != nil || n != 1 {
+		t.Fatalf("count status: %v %d", err, n)
 	}
 
 	// rotate

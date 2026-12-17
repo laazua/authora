@@ -25,6 +25,8 @@ const roleKeyword = ref("");
 const roleStatus = ref("");
 const credentials = ref<AppCredential[]>([]);
 const credPage = reactive({ limit: 20, offset: 0, total: 0 });
+const credKeyword = ref("");
+const credStatus = ref("");
 const secretDialog = ref(false);
 const secretValue = ref("");
 const secretClientId = ref("");
@@ -49,7 +51,7 @@ async function loadPermissionOptions() { permissionOptions.value = await listAll
 async function loadResources() { const r = await rbac.listResources(appId.value, { limit: resPage.limit, offset: resPage.offset, q: resKeyword.value.trim() || undefined, status: resStatus.value || undefined }); resources.value = r.items; resPage.total = r.total; }
 async function loadRoles() { const r = await rbac.listRoles(appId.value, { limit: rolePage.limit, offset: rolePage.offset, q: roleKeyword.value.trim() || undefined, status: roleStatus.value || undefined }); roles.value = r.items; rolePage.total = r.total; }
 async function loadPermissions() { const r = await rbac.listPermissions(appId.value, { limit: permPage.limit, offset: permPage.offset }); permissions.value = r.items; permPage.total = r.total; }
-async function loadCredentials() { const r = await rbac.listAppCredentials(appId.value, { limit: credPage.limit, offset: credPage.offset }); credentials.value = r.items; credPage.total = r.total; }
+async function loadCredentials() { const r = await rbac.listAppCredentials(appId.value, { limit: credPage.limit, offset: credPage.offset, q: credKeyword.value.trim() || undefined, status: credStatus.value || undefined }); credentials.value = r.items; credPage.total = r.total; }
 function prevRes() { resPage.offset = Math.max(0, resPage.offset - resPage.limit); void loadResources(); }
 function nextRes() { resPage.offset = resPage.offset + resPage.limit; void loadResources(); }
 function onResLimitChange() { resPage.offset = 0; void loadResources(); }
@@ -64,6 +66,7 @@ function onPermLimitChange() { permPage.offset = 0; void loadPermissions(); }
 function prevCreds() { credPage.offset = Math.max(0, credPage.offset - credPage.limit); void loadCredentials(); }
 function nextCreds() { credPage.offset = credPage.offset + credPage.limit; void loadCredentials(); }
 function onCredLimitChange() { credPage.offset = 0; void loadCredentials(); }
+function searchCreds() { credPage.offset = 0; void loadCredentials(); }
 async function loadAll() { await Promise.all([loadApp(), loadResourceOptions(), loadActionOptions(), loadPermissionOptions(), loadResources(), loadRoles(), loadPermissions(), loadCredentials()]); }
 
 const resDialog = ref(false); const resEditing = ref<Resource | null>(null);
@@ -203,7 +206,7 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
         <el-table :data="resources" stripe size="small">
           <el-table-column prop="code" label="code" />
           <el-table-column prop="name" label="名称" />
-          <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="row.status==='active'?'success':'info'" size="small">{{ row.status==='active'?'启用':'禁用' }}</el-tag></template></el-table-column>
+          <el-table-column label="状态" width="100"><template #default="{ row }"><el-tag :type="row.status==='active'?'success':(row.status==='revoked'?'danger':'warning')" size="small">{{ row.status==='active'?'启用':(row.status==='revoked'?'已吊销':'禁用') }}</el-tag></template></el-table-column>
           <el-table-column label="操作" width="220">
             <template #default="{ row }">
               <el-button size="small" @click="openResEdit(row)">编辑</el-button>
@@ -292,8 +295,13 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
       </el-tab-pane>
 
       <el-tab-pane label="服务凭证" name="credentials">
-        <div style="margin-bottom:8px;">
-          <el-button type="primary" @click="openCredCreate">新建凭证</el-button>
+        <div class="toolbar">
+          <el-input v-model="credKeyword" placeholder="搜索 name/client_id" clearable style="width:240px;" @keyup.enter="searchCreds" @clear="searchCreds" />
+          <el-select v-model="credStatus" placeholder="状态" clearable style="width:140px;" @change="searchCreds" @clear="searchCreds">
+            <el-option label="启用" value="active" /><el-option label="禁用" value="disabled" /><el-option label="已吊销" value="revoked" />
+          </el-select>
+          <el-button type="primary" @click="searchCreds">搜索</el-button>
+          <el-button type="success" @click="openCredCreate">新建凭证</el-button>
         </div>
         <el-alert type="warning" :closable="false" show-icon style="margin-bottom:8px;"
           title="client_secret 仅在创建/轮换时展示一次，请立即保存。" />

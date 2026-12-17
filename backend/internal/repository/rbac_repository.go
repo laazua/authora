@@ -296,13 +296,29 @@ func (r *RBACRepository) SetResourceStatus(ctx context.Context, id string, statu
 
 func (r *RBACRepository) ListActions(ctx context.Context, opt domain.ListOptions) ([]domain.Action, error) {
 	var v []domain.Action
-	err := r.db.WithContext(ctx).Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
+	q := r.db.WithContext(ctx).Model(&domain.Action{})
+	if opt.Q != "" {
+		p := likePattern(opt.Q)
+		q = q.Where("code ILIKE ? OR name ILIKE ?", p, p)
+	}
+	if opt.Status != "" {
+		q = q.Where("status = ?", opt.Status)
+	}
+	err := q.Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
 	return v, err
 }
 
 func (r *RBACRepository) CountActions(ctx context.Context, opt domain.ListOptions) (int64, error) {
 	var n int64
-	err := r.db.WithContext(ctx).Model(&domain.Action{}).Count(&n).Error
+	q := r.db.WithContext(ctx).Model(&domain.Action{})
+	if opt.Q != "" {
+		p := likePattern(opt.Q)
+		q = q.Where("code ILIKE ? OR name ILIKE ?", p, p)
+	}
+	if opt.Status != "" {
+		q = q.Where("status = ?", opt.Status)
+	}
+	err := q.Count(&n).Error
 	return n, err
 }
 func (r *RBACRepository) UpdateActionName(ctx context.Context, id, name string, at time.Time) (*domain.Action, error) {

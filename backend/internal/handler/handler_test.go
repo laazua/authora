@@ -93,19 +93,19 @@ func (f *fakeCredRepo) FindByID(context.Context, string) (*domain.ApplicationCre
 func (f *fakeCredRepo) FindByClientID(context.Context, string) (*domain.ApplicationCredential, error) {
 	return nil, domain.ErrNotFound
 }
-func (f *fakeCredRepo) ListByApplicationID(_ context.Context, _ string, limit, offset int) ([]domain.ApplicationCredential, error) {
+func (f *fakeCredRepo) ListByApplicationID(_ context.Context, _ string, opt domain.ListOptions) ([]domain.ApplicationCredential, error) {
 	out := f.items
-	if offset > len(out) {
+	if opt.Offset > len(out) {
 		out = nil
 	} else {
-		out = out[offset:]
+		out = out[opt.Offset:]
 	}
-	if limit > 0 && len(out) > limit {
-		out = out[:limit]
+	if opt.Limit > 0 && len(out) > opt.Limit {
+		out = out[:opt.Limit]
 	}
 	return out, nil
 }
-func (f *fakeCredRepo) CountByApplicationID(context.Context, string) (int64, error) {
+func (f *fakeCredRepo) CountByApplicationID(context.Context, string, domain.ListOptions) (int64, error) {
 	return int64(len(f.items)), nil
 }
 func (f *fakeCredRepo) UpdateSecretHash(context.Context, string, string, time.Time) (*domain.ApplicationCredential, error) {
