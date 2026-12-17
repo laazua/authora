@@ -132,7 +132,7 @@ jobs:
 
   e2e:
     name: E2E (Playwright smoke)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:16
