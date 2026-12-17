@@ -87,3 +87,5 @@ DB_HOST=localhost DB_PORT=5432 DB_USER=authora DB_PASSWORD=change_me DB_NAME=aut
 ```
 
 系统管理权限约定：`app=authora resource=rbac action=manage`（RBAC 管理），`app=authora resource=user action=manage`（用户管理）。
+
+> 若 admin 登录后左侧只有“概览/我的会话”，说明当前账号缺少管理权限。执行上面的 `-seed-rbac-admin`（幂等，不改密码）后，**退出登录再登录**刷新权限即可。
