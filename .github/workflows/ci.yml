@@ -129,3 +129,138 @@ jobs:
         run: |
           openspec --version
           openspec validate --all --strict
+
+  e2e:
+    name: E2E (Playwright smoke)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: authora_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d authora_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      APP_ENV: test
+      APP_PORT: "8080"
+      DB_HOST: localhost
+      DB_PORT: "5432"
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: authora_test
+      DB_SSLMODE: disable
+      REDIS_ADDR: localhost:6379
+      E2E_BASE_URL: http://127.0.0.1:4173
+      E2E_USERNAME: admin
+      E2E_PASSWORD: admin123456
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.9
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Build frontend
+        working-directory: frontend
+        run: pnpm run build
+
+      - name: Install Playwright browser
+        working-directory: frontend
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Prepare database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d authora_test -c "CREATE EXTENSION IF NOT EXISTS pgcrypto;"
+
+      - name: Apply migrations
+        env:
+          PGPASSWORD: postgres
+        run: |
+          for f in backend/migrations/*up.sql; do
+            echo "Applying $f"
+            psql -h localhost -U postgres -d authora_test -f "$f"
+          done
+
+      - name: Bootstrap admin
+        working-directory: backend
+        run: go run ./cmd/bootstrap -username "$E2E_USERNAME" -password "$E2E_PASSWORD" -display-name "Admin" -seed-rbac-admin
+
+      - name: Start backend
+        working-directory: backend
+        run: |
+          go run ./cmd/server > /tmp/backend.log 2>&1 &
+          echo $! > /tmp/backend.pid
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8080/healthz >/dev/null; then
+              echo "backend ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "backend failed to start"
+          cat /tmp/backend.log
+          exit 1
+
+      - name: Start frontend preview
+        working-directory: frontend
+        run: |
+          pnpm run preview -- --host 127.0.0.1 --port 4173 > /tmp/frontend.log 2>&1 &
+          echo $! > /tmp/frontend.pid
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:4173/login >/dev/null; then
+              echo "frontend ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "frontend failed to start"
+          cat /tmp/frontend.log
+          exit 1
+
+      - name: Run Playwright smoke
+        working-directory: frontend
+        run: pnpm run test:e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          if-no-files-found: ignore
