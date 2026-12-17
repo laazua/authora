@@ -20,7 +20,7 @@ DB_SSLMODE ?= disable
 export PGPASSWORD := $(DB_PASSWORD)
 PSQL_CMD := $(PSQL) -h $(DB_HOST) -p $(DB_PORT) -U $(DB_USER) -d $(DB_NAME)
 
-.PHONY: help dev-up dev-down dev-logs dev-ps fmt fmt-check vet test build run-server bootstrap web-install web-dev web-build spec-validate check db-migrate db-migrate-down
+.PHONY: help dev-up dev-down dev-logs dev-ps dev-up-full dev-down-full fmt fmt-check vet test build run-server bootstrap web-install web-dev web-build web-typecheck spec-validate check db-migrate db-migrate-down
 
 help: ## Show available targets
 	@awk 'BEGIN {FS = ":.*##"; printf "Targets:\n"} /^[a-zA-Z0-9_.-]+:.*##/ {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -36,6 +36,12 @@ dev-logs: ## Tail docker compose logs
 
 dev-ps: ## Show docker compose status
 	$(COMPOSE) ps
+
+dev-up-full: ## Start full stack (postgres/redis/backend/frontend)
+	$(COMPOSE) --profile full up -d --build
+
+dev-down-full: ## Stop full stack
+	$(COMPOSE) --profile full down
 
 fmt: ## Format Go code
 	cd backend && $(GO) fmt ./...
