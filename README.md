@@ -42,6 +42,23 @@ Authora 是一个通用的身份认证与访问授权平台，提供统一的认
 
 本仓库文档定义的是项目初始基线。尚未在 OpenSpec 中明确的业务细节，不应被视为已经确定的产品规则。具体功能状态以代码、测试和 OpenSpec 记录为准。
 
+## 本地全栈启动（Docker Compose）
+
+```bash
+# 1) 启动 postgres/redis/backend/frontend
+make dev-up-full
+
+# 2) 应用数据库迁移（首次/升级时）
+make db-migrate
+
+# 3) 创建首个管理员并授予 RBAC 管理权限
+make bootstrap BOOTSTRAP_ARGS='-username admin -password "YourStrongPass123" -display-name Admin -seed-rbac-admin'
+```
+
+- 前端：http://localhost:3000 （/api 代理到 backend）
+- 后端：http://localhost:8080
+- 仅启动依赖（本地开发后端/前端）：`make dev-up`
+
 ## 运行配置（环境变量）
 
 - `DB_HOST/DB_PORT/DB_USER/DB_PASSWORD/DB_NAME/DB_SSLMODE`：数据库连接（`DB_PASSWORD` 必填）
