@@ -56,6 +56,10 @@ func TestAppCredentialRepository_Integration(t *testing.T) {
 	if err != nil || n != 1 {
 		t.Fatalf("count q: %v %d", err, n)
 	}
+	// disable cred1 so status filter distinguishes them
+	if _, err := credRepo.UpdateStatus(ctx, cred.ID, domain.AppCredentialDisabled, now.Add(30*time.Second)); err != nil {
+		t.Fatalf("disable for filter: %v", err)
+	}
 	list, err = credRepo.ListByApplicationID(ctx, app.ID, domain.ListOptions{Limit: 20, Status: "active"})
 	if err != nil || len(list) != 1 || list[0].ClientID != "cid-2" {
 		t.Fatalf("filter status: %v %d", err, len(list))
@@ -65,7 +69,7 @@ func TestAppCredentialRepository_Integration(t *testing.T) {
 		t.Fatalf("count status: %v %d", err, n)
 	}
 
-	// rotate
+	// rotate (reactivates)
 	rotated, err := credRepo.UpdateSecretHash(ctx, cred.ID, "hash2", now.Add(time.Minute))
 	if err != nil {
 		t.Fatalf("rotate: %v", err)
