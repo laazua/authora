@@ -79,11 +79,14 @@ async function onLogout() {
         <div class="brand-title">Authora</div>
         <div class="brand-sub">统一身份与授权</div>
       </div>
-      <el-menu :default-active="active" router class="menu">
+      <el-menu :default-active="active" :default-openeds="canRBAC ? ['rbac'] : []" router class="menu">
         <el-menu-item index="/">概览</el-menu-item>
         <el-menu-item v-if="canUser" index="/users">用户管理</el-menu-item>
-        <el-menu-item v-if="canRBAC" index="/applications">应用管理</el-menu-item>
-        <el-menu-item v-if="canRBAC" index="/actions">动作管理</el-menu-item>
+        <el-sub-menu v-if="canRBAC" index="rbac">
+          <template #title>权限管理</template>
+          <el-menu-item index="/applications">应用管理</el-menu-item>
+          <el-menu-item index="/actions">动作管理</el-menu-item>
+        </el-sub-menu>
         <el-menu-item v-if="canAudit" index="/audit-logs">审计日志</el-menu-item>
         <el-menu-item index="/sessions">我的会话</el-menu-item>
       </el-menu>
@@ -136,6 +139,9 @@ async function onLogout() {
 .menu :deep(.el-menu-item) { color: #cbd5e1; }
 .menu :deep(.el-menu-item.is-active) { background: #111827; color: #fff; }
 .menu :deep(.el-menu-item:hover) { background: #374151; }
+.menu :deep(.el-sub-menu__title) { color: #cbd5e1; }
+.menu :deep(.el-sub-menu__title:hover) { background: #374151; }
+.menu :deep(.el-sub-menu .el-menu) { background: transparent; }
 .header { display:flex; align-items:center; justify-content:space-between; background:#fff; border-bottom:1px solid #e5e7eb; height:64px; }
 .header-title { font-size:16px; font-weight:600; color:#111827; }
 .header-sub { font-size:12px; color:#6b7280; margin-top:2px; }
