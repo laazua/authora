@@ -10,14 +10,17 @@ const dialog = ref(false);
 const editing = ref<Action | null>(null);
 const form = reactive({ code: "", name: "" });
 const page = reactive({ limit: 20, offset: 0, total: 0 });
+const keyword = ref("");
+const statusFilter = ref("");
 
 async function load() {
   loading.value = true;
-  try { const r = await rbac.listActions({ limit: page.limit, offset: page.offset }); rows.value = r.items; page.total = r.total; } finally { loading.value = false; }
+  try { const r = await rbac.listActions({ limit: page.limit, offset: page.offset, q: keyword.value.trim() || undefined, status: statusFilter.value || undefined }); rows.value = r.items; page.total = r.total; } finally { loading.value = false; }
 }
 function prev() { page.offset = Math.max(0, page.offset - page.limit); void load(); }
 function next() { page.offset = page.offset + page.limit; void load(); }
 function onLimitChange() { page.offset = 0; void load(); }
+function search() { page.offset = 0; void load(); }
 function openCreate() { editing.value = null; form.code = ""; form.name = ""; dialog.value = true; }
 function openEdit(row: Action) { editing.value = row; form.code = row.code; form.name = row.name; dialog.value = true; }
 async function submit() {
@@ -40,6 +43,14 @@ onMounted(load);
         <p class="page-desc">管理全局动作定义（如 read/create/update）</p>
       </div>
       <el-button type="primary" @click="openCreate">新建动作</el-button>
+    </div>
+    <div class="toolbar">
+      <el-input v-model="keyword" placeholder="搜索 code/名称" clearable style="width:260px;" @keyup.enter="search" @clear="search" />
+      <el-select v-model="statusFilter" placeholder="状态" clearable style="width:140px;" @change="search" @clear="search">
+        <el-option label="启用" value="active" />
+        <el-option label="禁用" value="disabled" />
+      </el-select>
+      <el-button type="primary" @click="search">搜索</el-button>
     </div>
     <el-table :data="rows" v-loading="loading" stripe>
       <el-table-column prop="code" label="Code" min-width="160" />

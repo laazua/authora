@@ -17,6 +17,10 @@ The system SHALL allow an authorized administrator to create, list, disable, rev
 - **WHEN** an authorized administrator lists service credentials for an application
 - **THEN** the system returns credential metadata including name, description, and last-used time without secret values
 
+#### Scenario: Filter service credential list
+- **WHEN** an authorized administrator lists service credentials with `q` and/or `status`
+- **THEN** the system returns only matching credentials within the same application scope, where `q` matches name or client_id case-insensitively and an invalid `status` is rejected as a bad request
+
 #### Scenario: Rotate service credential
 - **WHEN** an authorized administrator rotates a service credential
 - **THEN** the system issues a new one-time `client_secret`, invalidates the previous secret, and keeps credential identity and metadata traceable

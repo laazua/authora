@@ -273,6 +273,10 @@ func (h *RBACHandler) CreateAction(c *gin.Context) {
 }
 func (h *RBACHandler) ListActions(c *gin.Context) {
 	opt := listOpts(c)
+	if opt.Status != "" && opt.Status != string(domain.ActionStatusActive) && opt.Status != string(domain.ActionStatusOff) {
+		writeError(c, http.StatusBadRequest, "bad_request", "invalid status")
+		return
+	}
 	v, err := h.repo.ListActions(c.Request.Context(), opt)
 	if err != nil {
 		writeRBACError(c, err)

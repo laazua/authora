@@ -76,6 +76,10 @@ The system SHALL allow authorized administrators to list and view RBAC objects a
 - **WHEN** an authorized administrator lists resources or roles with `q` and/or `status`
 - **THEN** the system returns only matching records within the same application scope, where `q` matches code or name case-insensitively and an invalid `status` is rejected as a bad request
 
+#### Scenario: Filter action list
+- **WHEN** an authorized administrator lists actions with `q` and/or `status`
+- **THEN** the system returns only matching actions, where `q` matches code or name case-insensitively and an invalid `status` is rejected as a bad request
+
 #### Scenario: Update mutable fields
 - **WHEN** an authorized administrator updates the display name of an application, resource, action, or role
 - **THEN** the system persists the new name and keeps the stable identifier unchanged

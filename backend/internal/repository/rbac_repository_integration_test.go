@@ -472,3 +472,34 @@ func TestRBACRepository_ListResourcesRoles_Filter_Integration(t *testing.T) {
 		t.Fatalf("role count status: %v %d", err, n)
 	}
 }
+
+func TestRBACRepository_ListActions_Filter_Integration(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	r := NewRBACRepository(db)
+	a1 := &domain.Action{Code: "read", Name: "Read", Status: domain.ActionStatusActive, CreatedAt: now, UpdatedAt: now}
+	a2 := &domain.Action{Code: "write", Name: "Write", Status: domain.ActionStatusOff, CreatedAt: now, UpdatedAt: now}
+	if err := r.CreateAction(ctx, a1); err != nil {
+		t.Fatalf("a1: %v", err)
+	}
+	if err := r.CreateAction(ctx, a2); err != nil {
+		t.Fatalf("a2: %v", err)
+	}
+	v, err := r.ListActions(ctx, domain.ListOptions{Limit: 10, Q: "rea"})
+	if err != nil || len(v) != 1 || v[0].Code != "read" {
+		t.Fatalf("q: %v %d", err, len(v))
+	}
+	n, err := r.CountActions(ctx, domain.ListOptions{Q: "rea"})
+	if err != nil || n != 1 {
+		t.Fatalf("count q: %v %d", err, n)
+	}
+	v, err = r.ListActions(ctx, domain.ListOptions{Limit: 10, Status: "disabled"})
+	if err != nil || len(v) != 1 || v[0].Code != "write" {
+		t.Fatalf("status: %v %d", err, len(v))
+	}
+	n, err = r.CountActions(ctx, domain.ListOptions{Status: "disabled"})
+	if err != nil || n != 1 {
+		t.Fatalf("count status: %v %d", err, n)
+	}
+}

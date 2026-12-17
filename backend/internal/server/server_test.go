@@ -395,3 +395,26 @@ func TestRouter_RBACManage_ListResourcesRoles_InvalidStatus(t *testing.T) {
 		}
 	}
 }
+
+func TestRouter_RBACManage_ListActions_InvalidStatus(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	authN := func(_ context.Context, token string) (*domain.Subject, error) {
+		return &domain.Subject{UserID: "u1", Username: "admin"}, nil
+	}
+	authorizer := func(_ context.Context, _ domain.Subject, appCode, resourceCode, actionCode string) (bool, error) {
+		return appCode == "authora" && resourceCode == "rbac" && actionCode == "manage", nil
+	}
+	r := NewRouter(Dependencies{
+		AuthHandler: handler.NewAuthHandler(fakeAuthService{}),
+		AuthN:       authN, UserRepo: fakeUserLookup{},
+		RBACHandler: handler.NewRBACHandler(fakeRBACRepo{}, nil, fakeAudit{}),
+		Authorizer:  authorizer,
+	})
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/actions?status=bad", nil)
+	req.Header.Set("Authorization", "Bearer good")
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 got %d body=%s", w.Code, w.Body.String())
+	}
+}

@@ -45,22 +45,38 @@ func (r *AppCredentialRepository) FindByClientID(ctx context.Context, clientID s
 	return &c, nil
 }
 
-func (r *AppCredentialRepository) ListByApplicationID(ctx context.Context, appID string, limit, offset int) ([]domain.ApplicationCredential, error) {
+func (r *AppCredentialRepository) ListByApplicationID(ctx context.Context, appID string, opt domain.ListOptions) ([]domain.ApplicationCredential, error) {
 	var out []domain.ApplicationCredential
-	q := r.db.WithContext(ctx).Where("application_id = ?", appID).Order("created_at desc")
-	if limit > 0 {
-		q = q.Limit(limit)
+	q := r.db.WithContext(ctx).Model(&domain.ApplicationCredential{}).Where("application_id = ?", appID)
+	if opt.Q != "" {
+		p := likePattern(opt.Q)
+		q = q.Where("name ILIKE ? OR client_id ILIKE ?", p, p)
 	}
-	if offset > 0 {
-		q = q.Offset(offset)
+	if opt.Status != "" {
+		q = q.Where("status = ?", opt.Status)
+	}
+	q = q.Order("created_at desc")
+	if opt.Limit > 0 {
+		q = q.Limit(opt.Limit)
+	}
+	if opt.Offset > 0 {
+		q = q.Offset(opt.Offset)
 	}
 	err := q.Find(&out).Error
 	return out, err
 }
 
-func (r *AppCredentialRepository) CountByApplicationID(ctx context.Context, appID string) (int64, error) {
+func (r *AppCredentialRepository) CountByApplicationID(ctx context.Context, appID string, opt domain.ListOptions) (int64, error) {
 	var n int64
-	err := r.db.WithContext(ctx).Model(&domain.ApplicationCredential{}).Where("application_id = ?", appID).Count(&n).Error
+	q := r.db.WithContext(ctx).Model(&domain.ApplicationCredential{}).Where("application_id = ?", appID)
+	if opt.Q != "" {
+		p := likePattern(opt.Q)
+		q = q.Where("name ILIKE ? OR client_id ILIKE ?", p, p)
+	}
+	if opt.Status != "" {
+		q = q.Where("status = ?", opt.Status)
+	}
+	err := q.Count(&n).Error
 	return n, err
 }
 

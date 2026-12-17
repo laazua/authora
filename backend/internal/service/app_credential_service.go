@@ -55,15 +55,15 @@ func (s *AppCredentialService) Create(ctx context.Context, subject domain.Subjec
 	return cred, secret, nil
 }
 
-func (s *AppCredentialService) List(ctx context.Context, appID string, limit, offset int) ([]domain.ApplicationCredential, int64, error) {
+func (s *AppCredentialService) List(ctx context.Context, appID string, opt domain.ListOptions) ([]domain.ApplicationCredential, int64, error) {
 	if _, err := s.apps.FindApplicationByID(ctx, appID); err != nil {
 		return nil, 0, err
 	}
-	items, err := s.repo.ListByApplicationID(ctx, appID, limit, offset)
+	items, err := s.repo.ListByApplicationID(ctx, appID, opt)
 	if err != nil {
 		return nil, 0, err
 	}
-	total, err := s.repo.CountByApplicationID(ctx, appID)
+	total, err := s.repo.CountByApplicationID(ctx, appID, opt)
 	if err != nil {
 		return nil, 0, err
 	}

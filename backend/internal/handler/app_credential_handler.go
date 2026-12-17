@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/authora/backend/internal/domain"
 	"github.com/authora/backend/internal/middleware"
@@ -13,7 +14,7 @@ import (
 
 type AppCredentialService interface {
 	Create(ctx context.Context, subject domain.Subject, appID string, name string, description *string) (*domain.ApplicationCredential, string, error)
-	List(ctx context.Context, appID string, limit, offset int) ([]domain.ApplicationCredential, int64, error)
+	List(ctx context.Context, appID string, opt domain.ListOptions) ([]domain.ApplicationCredential, int64, error)
 	Disable(ctx context.Context, subject domain.Subject, appID, credID string) (*domain.ApplicationCredential, error)
 	Revoke(ctx context.Context, subject domain.Subject, appID, credID string) (*domain.ApplicationCredential, error)
 	Rotate(ctx context.Context, subject domain.Subject, appID, credID string) (*domain.ApplicationCredential, string, error)
@@ -99,7 +100,13 @@ func (h *AppCredentialHandler) Create(c *gin.Context) {
 func (h *AppCredentialHandler) List(c *gin.Context) {
 	appID := c.Param("appId")
 	limit, offset := parsePage(c)
-	items, total, err := h.svc.List(c.Request.Context(), appID, limit, offset)
+	q := strings.TrimSpace(c.Query("q"))
+	status := strings.TrimSpace(c.Query("status"))
+	if status != "" && status != string(domain.AppCredentialActive) && status != string(domain.AppCredentialDisabled) && status != string(domain.AppCredentialRevoked) {
+		writeError(c, http.StatusBadRequest, "bad_request", "invalid status")
+		return
+	}
+	items, total, err := h.svc.List(c.Request.Context(), appID, domain.ListOptions{Limit: limit, Offset: offset, Q: q, Status: status})
 	if err != nil {
 		h.writeErr(c, err)
 		return
