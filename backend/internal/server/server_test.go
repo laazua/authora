@@ -370,3 +370,28 @@ func TestRouter_RBACManage_Wiring(t *testing.T) {
 		t.Fatalf("expected 200 got %d body=%s", w.Code, w.Body.String())
 	}
 }
+
+func TestRouter_RBACManage_ListResourcesRoles_InvalidStatus(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	authN := func(_ context.Context, token string) (*domain.Subject, error) {
+		return &domain.Subject{UserID: "u1", Username: "admin"}, nil
+	}
+	authorizer := func(_ context.Context, _ domain.Subject, appCode, resourceCode, actionCode string) (bool, error) {
+		return appCode == "authora" && resourceCode == "rbac" && actionCode == "manage", nil
+	}
+	r := NewRouter(Dependencies{
+		AuthHandler: handler.NewAuthHandler(fakeAuthService{}),
+		AuthN:       authN, UserRepo: fakeUserLookup{},
+		RBACHandler: handler.NewRBACHandler(fakeRBACRepo{}, nil, fakeAudit{}),
+		Authorizer:  authorizer,
+	})
+	for _, path := range []string{"/api/v1/applications/app1/resources?status=bad", "/api/v1/applications/app1/roles?status=bad"} {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("Authorization", "Bearer good")
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("%s expected 400 got %d body=%s", path, w.Code, w.Body.String())
+		}
+	}
+}

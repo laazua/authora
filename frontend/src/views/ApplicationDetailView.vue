@@ -19,6 +19,10 @@ const permissionOptions = ref<Permission[]>([]);
 const resPage = reactive({ limit: 20, offset: 0, total: 0 });
 const rolePage = reactive({ limit: 20, offset: 0, total: 0 });
 const permPage = reactive({ limit: 20, offset: 0, total: 0 });
+const resKeyword = ref("");
+const resStatus = ref("");
+const roleKeyword = ref("");
+const roleStatus = ref("");
 const credentials = ref<AppCredential[]>([]);
 const credPage = reactive({ limit: 20, offset: 0, total: 0 });
 const secretDialog = ref(false);
@@ -42,16 +46,18 @@ async function loadApp() { app.value = await rbac.getApplication(appId.value); }
 async function loadResourceOptions() { resourceOptions.value = await listAll<Resource>((q) => rbac.listResources(appId.value, q)); }
 async function loadActionOptions() { actionOptions.value = await listAll<Action>((q) => rbac.listActions(q)); }
 async function loadPermissionOptions() { permissionOptions.value = await listAll<Permission>((q) => rbac.listPermissions(appId.value, q)); }
-async function loadResources() { const r = await rbac.listResources(appId.value, { limit: resPage.limit, offset: resPage.offset }); resources.value = r.items; resPage.total = r.total; }
-async function loadRoles() { const r = await rbac.listRoles(appId.value, { limit: rolePage.limit, offset: rolePage.offset }); roles.value = r.items; rolePage.total = r.total; }
+async function loadResources() { const r = await rbac.listResources(appId.value, { limit: resPage.limit, offset: resPage.offset, q: resKeyword.value.trim() || undefined, status: resStatus.value || undefined }); resources.value = r.items; resPage.total = r.total; }
+async function loadRoles() { const r = await rbac.listRoles(appId.value, { limit: rolePage.limit, offset: rolePage.offset, q: roleKeyword.value.trim() || undefined, status: roleStatus.value || undefined }); roles.value = r.items; rolePage.total = r.total; }
 async function loadPermissions() { const r = await rbac.listPermissions(appId.value, { limit: permPage.limit, offset: permPage.offset }); permissions.value = r.items; permPage.total = r.total; }
 async function loadCredentials() { const r = await rbac.listAppCredentials(appId.value, { limit: credPage.limit, offset: credPage.offset }); credentials.value = r.items; credPage.total = r.total; }
 function prevRes() { resPage.offset = Math.max(0, resPage.offset - resPage.limit); void loadResources(); }
 function nextRes() { resPage.offset = resPage.offset + resPage.limit; void loadResources(); }
 function onResLimitChange() { resPage.offset = 0; void loadResources(); }
+function searchRes() { resPage.offset = 0; void loadResources(); }
 function prevRole() { rolePage.offset = Math.max(0, rolePage.offset - rolePage.limit); void loadRoles(); }
 function nextRole() { rolePage.offset = rolePage.offset + rolePage.limit; void loadRoles(); }
 function onRoleLimitChange() { rolePage.offset = 0; void loadRoles(); }
+function searchRoles() { rolePage.offset = 0; void loadRoles(); }
 function prevPerm() { permPage.offset = Math.max(0, permPage.offset - permPage.limit); void loadPermissions(); }
 function nextPerm() { permPage.offset = permPage.offset + permPage.limit; void loadPermissions(); }
 function onPermLimitChange() { permPage.offset = 0; void loadPermissions(); }
@@ -186,7 +192,14 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
 
     <el-tabs v-model="tab">
       <el-tab-pane label="资源" name="resources">
-        <div style="margin-bottom:8px;"><el-button type="primary" @click="openResCreate">新建资源</el-button></div>
+        <div class="toolbar">
+          <el-input v-model="resKeyword" placeholder="搜索 code/名称" clearable style="width:220px;" @keyup.enter="searchRes" @clear="searchRes" />
+          <el-select v-model="resStatus" placeholder="状态" clearable style="width:120px;" @change="searchRes" @clear="searchRes">
+            <el-option label="启用" value="active" /><el-option label="禁用" value="disabled" />
+          </el-select>
+          <el-button type="primary" @click="searchRes">搜索</el-button>
+          <el-button type="success" @click="openResCreate">新建资源</el-button>
+        </div>
         <el-table :data="resources" stripe size="small">
           <el-table-column prop="code" label="code" />
           <el-table-column prop="name" label="名称" />
@@ -212,7 +225,14 @@ watch(appId, () => { if (appId.value) loadAll(); }, { immediate: true });
       </el-tab-pane>
 
       <el-tab-pane label="角色" name="roles">
-        <div style="margin-bottom:8px;"><el-button type="primary" @click="openRoleCreate">新建角色</el-button></div>
+        <div class="toolbar">
+          <el-input v-model="roleKeyword" placeholder="搜索 code/名称" clearable style="width:220px;" @keyup.enter="searchRoles" @clear="searchRoles" />
+          <el-select v-model="roleStatus" placeholder="状态" clearable style="width:120px;" @change="searchRoles" @clear="searchRoles">
+            <el-option label="启用" value="active" /><el-option label="禁用" value="disabled" />
+          </el-select>
+          <el-button type="primary" @click="searchRoles">搜索</el-button>
+          <el-button type="success" @click="openRoleCreate">新建角色</el-button>
+        </div>
         <el-table :data="roles" stripe size="small">
           <el-table-column prop="code" label="code" />
           <el-table-column prop="name" label="名称" />

@@ -410,3 +410,65 @@ func TestRBACRepository_ListCount_RolePermissionsAndUserRoles_Integration(t *tes
 		t.Fatalf("count urs: %v %d", err, n)
 	}
 }
+
+func TestRBACRepository_ListResourcesRoles_Filter_Integration(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	r := NewRBACRepository(db)
+	app := &domain.Application{Code: "app1", Name: "App1", Status: domain.AppStatusActive, CreatedAt: now, UpdatedAt: now}
+	if err := r.CreateApplication(ctx, app); err != nil {
+		t.Fatalf("app: %v", err)
+	}
+	res1 := &domain.Resource{ApplicationID: app.ID, Code: "doc", Name: "Document", Status: domain.ResourceStatusActive, CreatedAt: now, UpdatedAt: now}
+	res2 := &domain.Resource{ApplicationID: app.ID, Code: "user", Name: "User", Status: domain.ResourceStatusOff, CreatedAt: now, UpdatedAt: now}
+	if err := r.CreateResource(ctx, res1); err != nil {
+		t.Fatalf("res1: %v", err)
+	}
+	if err := r.CreateResource(ctx, res2); err != nil {
+		t.Fatalf("res2: %v", err)
+	}
+
+	v, err := r.ListResources(ctx, app.ID, domain.ListOptions{Limit: 10, Q: "doc"})
+	if err != nil || len(v) != 1 || v[0].Code != "doc" {
+		t.Fatalf("res q: %v %d", err, len(v))
+	}
+	n, err := r.CountResources(ctx, app.ID, domain.ListOptions{Q: "doc"})
+	if err != nil || n != 1 {
+		t.Fatalf("res count q: %v %d", err, n)
+	}
+	v, err = r.ListResources(ctx, app.ID, domain.ListOptions{Limit: 10, Status: "disabled"})
+	if err != nil || len(v) != 1 || v[0].Code != "user" {
+		t.Fatalf("res status: %v %d", err, len(v))
+	}
+	n, err = r.CountResources(ctx, app.ID, domain.ListOptions{Status: "disabled"})
+	if err != nil || n != 1 {
+		t.Fatalf("res count status: %v %d", err, n)
+	}
+
+	role1 := &domain.Role{ApplicationID: app.ID, Code: "admin", Name: "Admin", Status: domain.RoleStatusActive, CreatedAt: now, UpdatedAt: now}
+	role2 := &domain.Role{ApplicationID: app.ID, Code: "viewer", Name: "Viewer", Status: domain.RoleStatusOff, CreatedAt: now, UpdatedAt: now}
+	if err := r.CreateRole(ctx, role1); err != nil {
+		t.Fatalf("role1: %v", err)
+	}
+	if err := r.CreateRole(ctx, role2); err != nil {
+		t.Fatalf("role2: %v", err)
+	}
+
+	v2, err := r.ListRoles(ctx, app.ID, domain.ListOptions{Limit: 10, Q: "view"})
+	if err != nil || len(v2) != 1 || v2[0].Code != "viewer" {
+		t.Fatalf("role q: %v %d", err, len(v2))
+	}
+	n, err = r.CountRoles(ctx, app.ID, domain.ListOptions{Q: "view"})
+	if err != nil || n != 1 {
+		t.Fatalf("role count q: %v %d", err, n)
+	}
+	v2, err = r.ListRoles(ctx, app.ID, domain.ListOptions{Limit: 10, Status: "active"})
+	if err != nil || len(v2) != 1 || v2[0].Code != "admin" {
+		t.Fatalf("role status: %v %d", err, len(v2))
+	}
+	n, err = r.CountRoles(ctx, app.ID, domain.ListOptions{Status: "active"})
+	if err != nil || n != 1 {
+		t.Fatalf("role count status: %v %d", err, n)
+	}
+}
