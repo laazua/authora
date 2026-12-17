@@ -87,6 +87,7 @@ async function onLogout() {
           <template #title>权限管理</template>
           <el-menu-item index="/applications">应用管理</el-menu-item>
           <el-menu-item index="/actions">动作管理</el-menu-item>
+          <el-menu-item index="/roles">角色管理</el-menu-item>
         </el-sub-menu>
         <el-menu-item v-if="canAudit" index="/audit-logs">审计日志</el-menu-item>
         <el-menu-item index="/sessions">我的会话</el-menu-item>
