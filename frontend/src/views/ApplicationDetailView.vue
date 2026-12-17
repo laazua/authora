@@ -8,7 +8,7 @@ import type { Action, AppCredential, Application, Permission, Resource, Role, Ro
 const route = useRoute();
 const appId = computed(() => String(route.params.appId || ""));
 const app = ref<Application | null>(null);
-const tab = ref("resources");
+const tab = ref(typeof route.query.tab === "string" ? route.query.tab : "resources");
 
 const resources = ref<Resource[]>([]);
 const roles = ref<Role[]>([]);

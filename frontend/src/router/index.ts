@@ -38,6 +38,12 @@ const router = createRouter({
           meta: { requiresAuth: true, permission: { resource: "rbac", action: "manage" } },
         },
         {
+          path: "roles",
+          name: "roles",
+          component: () => import("../views/RolesView.vue"),
+          meta: { requiresAuth: true, permission: { resource: "rbac", action: "manage" } },
+        },
+        {
           path: "applications",
           name: "applications",
           component: () => import("../views/ApplicationsView.vue"),

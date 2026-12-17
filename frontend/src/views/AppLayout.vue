@@ -17,13 +17,14 @@ const active = computed(() => {
   if (route.path.startsWith("/applications")) return "/applications";
   if (route.path.startsWith("/users")) return "/users";
   if (route.path.startsWith("/actions")) return "/actions";
+  if (route.path.startsWith("/roles")) return "/roles";
   if (route.path.startsWith("/audit-logs")) return "/audit-logs";
   if (route.path.startsWith("/sessions")) return "/sessions";
   return "/";
 });
 const pageTitle = computed(() => {
   if (route.path.startsWith("/applications/")) return "应用详情";
-  const map: Record<string, string> = { "/": "概览", "/users": "用户管理", "/applications": "应用管理", "/actions": "动作管理", "/audit-logs": "审计日志", "/sessions": "我的会话" };
+  const map: Record<string, string> = { "/": "概览", "/users": "用户管理", "/applications": "应用管理", "/actions": "动作管理", "/roles": "角色管理", "/audit-logs": "审计日志", "/sessions": "我的会话" };
   return map[route.path] || "Authora";
 });
 
