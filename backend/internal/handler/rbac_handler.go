@@ -204,6 +204,10 @@ func (h *RBACHandler) CreateResource(c *gin.Context) {
 }
 func (h *RBACHandler) ListResources(c *gin.Context) {
 	opt := listOpts(c)
+	if opt.Status != "" && opt.Status != string(domain.ResourceStatusActive) && opt.Status != string(domain.ResourceStatusOff) {
+		writeError(c, http.StatusBadRequest, "bad_request", "invalid status")
+		return
+	}
 	v, err := h.repo.ListResources(c.Request.Context(), c.Param("appId"), opt)
 	if err != nil {
 		writeRBACError(c, err)
@@ -385,6 +389,10 @@ func (h *RBACHandler) CreateRole(c *gin.Context) {
 }
 func (h *RBACHandler) ListRoles(c *gin.Context) {
 	opt := listOpts(c)
+	if opt.Status != "" && opt.Status != string(domain.RoleStatusActive) && opt.Status != string(domain.RoleStatusOff) {
+		writeError(c, http.StatusBadRequest, "bad_request", "invalid status")
+		return
+	}
 	v, err := h.repo.ListRoles(c.Request.Context(), c.Param("appId"), opt)
 	if err != nil {
 		writeRBACError(c, err)

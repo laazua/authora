@@ -248,13 +248,29 @@ func (r *RBACRepository) SetApplicationStatus(ctx context.Context, id string, st
 
 func (r *RBACRepository) ListResources(ctx context.Context, appID string, opt domain.ListOptions) ([]domain.Resource, error) {
 	var v []domain.Resource
-	err := r.db.WithContext(ctx).Where("application_id = ?", appID).Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
+	q := r.db.WithContext(ctx).Model(&domain.Resource{}).Where("application_id = ?", appID)
+	if opt.Q != "" {
+		p := likePattern(opt.Q)
+		q = q.Where("code ILIKE ? OR name ILIKE ?", p, p)
+	}
+	if opt.Status != "" {
+		q = q.Where("status = ?", opt.Status)
+	}
+	err := q.Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
 	return v, err
 }
 
 func (r *RBACRepository) CountResources(ctx context.Context, appID string, opt domain.ListOptions) (int64, error) {
 	var n int64
-	err := r.db.WithContext(ctx).Model(&domain.Resource{}).Where("application_id = ?", appID).Count(&n).Error
+	q := r.db.WithContext(ctx).Model(&domain.Resource{}).Where("application_id = ?", appID)
+	if opt.Q != "" {
+		p := likePattern(opt.Q)
+		q = q.Where("code ILIKE ? OR name ILIKE ?", p, p)
+	}
+	if opt.Status != "" {
+		q = q.Where("status = ?", opt.Status)
+	}
+	err := q.Count(&n).Error
 	return n, err
 }
 func (r *RBACRepository) UpdateResourceName(ctx context.Context, id, name string, at time.Time) (*domain.Resource, error) {
@@ -341,13 +357,29 @@ func (r *RBACRepository) DeletePermission(ctx context.Context, id string) error 
 
 func (r *RBACRepository) ListRoles(ctx context.Context, appID string, opt domain.ListOptions) ([]domain.Role, error) {
 	var v []domain.Role
-	err := r.db.WithContext(ctx).Where("application_id = ?", appID).Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
+	q := r.db.WithContext(ctx).Model(&domain.Role{}).Where("application_id = ?", appID)
+	if opt.Q != "" {
+		p := likePattern(opt.Q)
+		q = q.Where("code ILIKE ? OR name ILIKE ?", p, p)
+	}
+	if opt.Status != "" {
+		q = q.Where("status = ?", opt.Status)
+	}
+	err := q.Order("created_at asc").Limit(opt.Limit).Offset(opt.Offset).Find(&v).Error
 	return v, err
 }
 
 func (r *RBACRepository) CountRoles(ctx context.Context, appID string, opt domain.ListOptions) (int64, error) {
 	var n int64
-	err := r.db.WithContext(ctx).Model(&domain.Role{}).Where("application_id = ?", appID).Count(&n).Error
+	q := r.db.WithContext(ctx).Model(&domain.Role{}).Where("application_id = ?", appID)
+	if opt.Q != "" {
+		p := likePattern(opt.Q)
+		q = q.Where("code ILIKE ? OR name ILIKE ?", p, p)
+	}
+	if opt.Status != "" {
+		q = q.Where("status = ?", opt.Status)
+	}
+	err := q.Count(&n).Error
 	return n, err
 }
 func (r *RBACRepository) UpdateRoleName(ctx context.Context, id, name string, at time.Time) (*domain.Role, error) {
